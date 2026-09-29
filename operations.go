@@ -55,8 +55,9 @@ func (c *Client) Screenshot(ctx context.Context, url string, opts *ScreenshotOpt
 	return typed[*Screenshot](r), nil
 }
 
-// Meta extracts the page's metadata: title, description, language, author,
-// publication date, feed and images (5 credits).
+// Meta reads everything the page declares about itself — title, description,
+// language, authors, dates, images, icons, feeds and more — into one
+// [Metadata] with the same fields for every page (1 credit).
 func (c *Client) Meta(ctx context.Context, url string, opts *Options) (*Response[*Metadata], error) {
 	r, err := c.run(ctx, OperationMeta, url, opts, nil)
 	if err != nil {
