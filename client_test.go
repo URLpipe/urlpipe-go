@@ -112,13 +112,13 @@ func TestOperations(t *testing.T) {
 		{
 			name:  "meta",
 			path:  "/meta",
-			reply: jsonOK(`{"canonical_url":"https://example.com/","title":"Example Domain","description":"Examples.","site_name":null,"type":"article","language":"en","locale":"en-US","authors":[{"name":"Jane Doe","url":null,"profiles":["https://x.com/janedoe"]}],"published_at":"2026-01-01T00:00:00Z","modified_at":null,"image":{"url":"https://example.com/cover.jpg","width":1200,"height":630,"alt":null,"type":null},"video":null,"favicon_url":"https://example.com/favicon.ico","icons":[],"logo_url":null,"feeds":[{"url":"https://example.com/feed.xml","type":"application/rss+xml","title":null}],"keywords":["a"],"theme_color":null,"generator":null,"manifest_url":null,"robots":{"index":true,"follow":false},"open_graph":{"title":"Example Domain","description":null,"image":null,"url":null,"type":"article","site_name":null,"locale":null},"twitter":{"card":"summary","site":null,"creator":null,"title":null,"description":null,"image":null},"alternates":[],"oembed_url":null,"structured_data_types":["Article"]}`),
+			reply: jsonOK(`{"final_url":"https://example.com/","canonical_url":"https://example.com/","title":"Example Domain","description":"Examples.","site_name":null,"type":"article","language":"en","locale":"en-US","authors":[{"name":"Jane Doe","url":null,"profiles":["https://x.com/janedoe"]}],"published_at":"2026-01-01T00:00:00Z","modified_at":null,"image":{"url":"https://example.com/cover.jpg","width":1200,"height":630,"alt":null,"type":null},"video":null,"favicon_url":"https://example.com/favicon.ico","icons":[],"logo_url":null,"feeds":[{"url":"https://example.com/feed.xml","type":"application/rss+xml","title":null}],"keywords":["a"],"theme_color":null,"generator":null,"manifest_url":null,"robots":{"index":true,"follow":false},"open_graph":{"title":"Example Domain","description":null,"image":null,"url":null,"type":"article","site_name":null,"locale":null},"twitter":{"card":"summary","site":null,"creator":null,"title":null,"description":null,"image":null},"alternates":[],"oembed_url":null,"structured_data_types":["Article"]}`),
 			call: func(c *Client) (any, error) {
 				r, err := c.Meta(ctx, "https://example.com", nil)
 				return data(r, err)
 			},
 			want: &Metadata{
-				CanonicalURL: "https://example.com/", Title: "Example Domain", Description: "Examples.",
+				FinalURL: "https://example.com/", CanonicalURL: "https://example.com/", Title: "Example Domain", Description: "Examples.",
 				Type: "article", Language: "en", Locale: "en-US",
 				Authors:             []MetadataAuthor{{Name: "Jane Doe", Profiles: []string{"https://x.com/janedoe"}}},
 				PublishedAt:         "2026-01-01T00:00:00Z",
@@ -340,6 +340,7 @@ func TestHeadersBecomeMeta(t *testing.T) {
 		w.Header().Set("X-Quota-Remaining", "unlimited")
 		w.Header().Set("X-Concurrency-Limit", "unlimited")
 		w.Header().Set("Idempotent-Replayed", "true")
+		w.Header().Set("X-Final-Url", "https://www.example.com/en/")
 		w.Header().Set("Content-Type", "text/plain")
 		_, _ = w.Write([]byte("# Hi"))
 	})
@@ -365,6 +366,9 @@ func TestHeadersBecomeMeta(t *testing.T) {
 	}
 	if !m.IdempotentReplayed {
 		t.Error("Idempotent-Replayed not read")
+	}
+	if m.FinalURL != "https://www.example.com/en/" {
+		t.Errorf("final url = %q", m.FinalURL)
 	}
 }
 
@@ -615,7 +619,7 @@ func TestWaitStopsWithTheContext(t *testing.T) {
 
 func TestScrapeAccessors(t *testing.T) {
 	b64 := base64.StdEncoding.EncodeToString(pngBytes)
-	_, c := newStub(t, jsonOK(`{"url":"https://example.com","operations":{
+	_, c := newStub(t, jsonOK(`{"url":"https://example.com","final_url":"https://example.com/","operations":{
 		"markdown":{"success":true,"result":"# Hi","cached":false},
 		"html":{"success":true,"result":"<p>Hi</p>","cached":true},
 		"summarize":{"success":false,"result":null,"error":"The page is too big to be processed.","cached":false},
@@ -629,6 +633,9 @@ func TestScrapeAccessors(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := r.Data
+	if s.URL != "https://example.com" || s.FinalURL != "https://example.com/" {
+		t.Errorf("url = %q, final url = %q", s.URL, s.FinalURL)
+	}
 	if md, err := s.Markdown(); md != "# Hi" || err != nil {
 		t.Errorf("markdown = %q %v", md, err)
 	}

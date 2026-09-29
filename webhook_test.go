@@ -17,7 +17,7 @@ const (
 	oldSecret = "whsec_old_secret"
 )
 
-var deliveryBody = []byte(`{"token":"tok_1","operation":"markdown","labels":{"client":"acme"},"success":true,"result":"# Example Domain","result_url":null,"error":null,"meta":{"cache":"miss","cache_age":null,"processing_time_ms":4182,"quota":{"cost":1,"limit":1000,"remaining":"unlimited","overage":0,"resets_at":"2026-08-31T23:59:59Z","concurrency_limit":3}}}`)
+var deliveryBody = []byte(`{"token":"tok_1","operation":"markdown","labels":{"client":"acme"},"success":true,"result":"# Example Domain","result_url":null,"final_url":"https://www.example.com/","error":null,"meta":{"cache":"miss","cache_age":null,"processing_time_ms":4182,"quota":{"cost":1,"limit":1000,"remaining":"unlimited","overage":0,"resets_at":"2026-08-31T23:59:59Z","concurrency_limit":3}}}`)
 
 func sign(key string, ts string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(key))
@@ -41,7 +41,7 @@ func TestVerifyWebhookValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ev.Token != "tok_1" || ev.Operation != OperationMarkdown || !ev.Success || ev.Labels["client"] != "acme" || ev.ResultURL != "" || ev.Error != "" {
+	if ev.Token != "tok_1" || ev.Operation != OperationMarkdown || !ev.Success || ev.Labels["client"] != "acme" || ev.ResultURL != "" || ev.FinalURL != "https://www.example.com/" || ev.Error != "" {
 		t.Errorf("event = %+v", ev)
 	}
 	if ev.Meta.Cache != "miss" || ev.Meta.CacheAge != nil || *ev.Meta.ProcessingTimeMs != 4182 ||

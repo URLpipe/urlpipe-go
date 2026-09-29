@@ -166,6 +166,7 @@ m.Quota.Remaining    // *Amount: .Value, or .Unlimited on an unlimited plan
 m.Quota.Overage      // *int
 m.Quota.ResetsAt     // *time.Time
 m.ConcurrencyLimit   // *Amount: size your worker pool from it
+m.FinalURL           // where the page ended up, after its redirects
 m.IdempotentReplayed // true when an Idempotency-Key replayed an earlier answer
 ```
 

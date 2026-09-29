@@ -59,6 +59,8 @@ type Meta struct {
 	ConcurrencyLimit *Amount
 	// ResultURL is a link to a screenshot that needs no API key.
 	ResultURL string
+	// FinalURL is where the page ended up, after its redirects.
+	FinalURL string
 	// IdempotentReplayed is true when this answer belongs to an earlier
 	// request with the same Idempotency-Key.
 	IdempotentReplayed bool
@@ -146,6 +148,7 @@ func parseMeta(h http.Header) Meta {
 		},
 		ConcurrencyLimit:   parseAmount(h.Get("X-Concurrency-Limit")),
 		ResultURL:          h.Get("X-Result-Url"),
+		FinalURL:           h.Get("X-Final-Url"),
 		IdempotentReplayed: strings.EqualFold(strings.TrimSpace(h.Get("Idempotent-Replayed")), "true"),
 	}
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Meta.FinalURL` is the address the page ended on, after its redirects (the `X-Final-Url` header). `Metadata`, `ScrapeResult` and `WebhookEvent` carry it as `FinalURL` too.
 - `Metadata` carries the fixed shape of `/meta`: `CanonicalURL`, `Title`, `Description`, `SiteName`, `Type`, `Language`, `Locale`, `Authors`, `PublishedAt`, `ModifiedAt`, `Image`, `Video`, `FaviconURL`, `Icons`, `LogoURL`, `Feeds`, `Keywords`, `ThemeColor`, `Generator`, `ManifestURL`, `Robots`, `OpenGraph`, `Twitter`, `Alternates`, `OEmbedURL` and `StructuredDataTypes`, with a type for each nested object. `MainImageURL`, `AuthorName`, `PublicationDate`, `FeedURL` and `AdditionalAuthorInformation` are gone: read `Image.URL`, `Authors`, `PublishedAt` and `Feeds`.
 - `urlpipe meta` describes the new fields, and costs 1 credit.
 

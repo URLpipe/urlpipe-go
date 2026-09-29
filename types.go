@@ -14,6 +14,9 @@ import (
 // declare is empty — "" for a string, nil for Image and Video, an empty slice
 // for a list. URLs are absolute; dates are ISO 8601, as given.
 type Metadata struct {
+	// FinalURL is where the page ended up, after its redirects; the page's
+	// relative URLs are resolved against it.
+	FinalURL     string `json:"final_url"`
 	CanonicalURL string `json:"canonical_url"`
 	// Title is the page's own title, without the site's name around it.
 	Title       string `json:"title"`
@@ -231,7 +234,9 @@ func (l *Lighthouse) UnmarshalJSON(b []byte) error {
 // operation. Use the typed accessors (Markdown, Meta, Screenshot, ...) to
 // read an operation's result.
 type ScrapeResult struct {
-	URL        string                        `json:"url"`
+	URL string `json:"url"`
+	// FinalURL is where the page ended up, after its redirects.
+	FinalURL   string                        `json:"final_url"`
 	Operations map[Operation]ScrapeOperation `json:"operations"`
 	// Order lists the operations in the order the API returned them, which
 	// is the order they were asked for.
@@ -242,12 +247,13 @@ type ScrapeResult struct {
 func (s *ScrapeResult) UnmarshalJSON(b []byte) error {
 	var aux struct {
 		URL        string          `json:"url"`
+		FinalURL   string          `json:"final_url"`
 		Operations json.RawMessage `json:"operations"`
 	}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
-	*s = ScrapeResult{URL: aux.URL}
+	*s = ScrapeResult{URL: aux.URL, FinalURL: aux.FinalURL}
 	if len(aux.Operations) == 0 || string(aux.Operations) == "null" {
 		return nil
 	}

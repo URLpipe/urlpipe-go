@@ -32,6 +32,8 @@ type WebhookEvent struct {
 	Result json.RawMessage `json:"result"`
 	// ResultURL links to a screenshot with no API key needed.
 	ResultURL string `json:"result_url"`
+	// FinalURL is where the page ended up, after its redirects.
+	FinalURL string `json:"final_url"`
 	// Error is the failure message when Success is false.
 	Error string `json:"error"`
 	Meta  Meta   `json:"meta"`
