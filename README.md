@@ -82,7 +82,10 @@ meta, _ := client.Meta(ctx, url, nil)       // Data: *urlpipe.Metadata
 kw, _ := client.Keywords(ctx, url, nil)     // Data: []string
 logs, _ := client.Console(ctx, url, nil)    // Data: []urlpipe.ConsoleEntry
 
-fmt.Println(meta.Data.Title, meta.Data.Language, meta.Data.PublicationDate)
+fmt.Println(meta.Data.Title, meta.Data.Language, meta.Data.PublishedAt)
+if meta.Data.Image != nil {
+	fmt.Println(meta.Data.Image.URL, meta.Data.Image.Width, meta.Data.Image.Height)
+}
 for _, e := range logs.Data {
 	fmt.Println(e.Type, e.Text) // "error", "warning" or "exception"
 }

@@ -81,10 +81,11 @@ func init() {
 		},
 		{
 			name: "meta", synopsis: "meta <url> [flags]", kind: allAnalysisFlags,
-			summary: "Title, description, language, author and images, as JSON (5 credits)",
-			about: "Writes the page's metadata as indented JSON: title, description, language,\n" +
-				"main_image_url, favicon_url, author_name, feed_url, publication_date and\n" +
-				"additional_author_information. Costs 5 credits; a cached result is free.",
+			summary: "Title, description, authors, dates, image and more, as JSON (1 credit)",
+			about: "Writes the page's metadata as indented JSON, with the same keys for every page:\n" +
+				"title, description, site_name, type, language, authors, published_at, image,\n" +
+				"favicon_url, icons, feeds, keywords, the raw open_graph and twitter tags, and\n" +
+				"more. Costs 1 credit; a cached result is free.",
 			run: cmdMeta,
 		},
 		{

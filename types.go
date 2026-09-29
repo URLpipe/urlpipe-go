@@ -9,22 +9,117 @@ import (
 	"strings"
 )
 
-// Metadata is the result of [Client.Meta]. A field the page does not carry
-// is empty (nil for AdditionalAuthorInformation). URL fields are absolute.
+// Metadata is the result of [Client.Meta]: everything the page declares about
+// itself, with the same fields for every page. A value the page does not
+// declare is empty — "" for a string, nil for Image and Video, an empty slice
+// for a list. URLs are absolute; dates are ISO 8601, as given.
 type Metadata struct {
+	CanonicalURL string `json:"canonical_url"`
+	// Title is the page's own title, without the site's name around it.
 	Title       string `json:"title"`
 	Description string `json:"description"`
+	SiteName    string `json:"site_name"`
+	// Type is the kind of page the page declares: "article", "website",
+	// "product", "video", "profile", "recipe" and so on.
+	Type string `json:"type"`
 	// Language is an ISO 639-1 code such as "en".
-	Language     string `json:"language"`
-	MainImageURL string `json:"main_image_url"`
-	FaviconURL   string `json:"favicon_url"`
-	AuthorName   string `json:"author_name"`
-	FeedURL      string `json:"feed_url"`
-	// PublicationDate is the date of first publication, ISO 8601, as given.
-	PublicationDate string `json:"publication_date"`
-	// AdditionalAuthorInformation holds extra author details such as social
-	// handles or an email address.
-	AdditionalAuthorInformation map[string]any `json:"additional_author_information"`
+	Language string `json:"language"`
+	// Locale is the most specific tag declared for that language, e.g. "en-US".
+	Locale      string           `json:"locale"`
+	Authors     []MetadataAuthor `json:"authors"`
+	PublishedAt string           `json:"published_at"`
+	ModifiedAt  string           `json:"modified_at"`
+	Image       *MetadataImage   `json:"image"`
+	Video       *MetadataVideo   `json:"video"`
+	FaviconURL  string           `json:"favicon_url"`
+	Icons       []MetadataIcon   `json:"icons"`
+	LogoURL     string           `json:"logo_url"`
+	Feeds       []MetadataFeed   `json:"feeds"`
+	Keywords    []string         `json:"keywords"`
+	ThemeColor  string           `json:"theme_color"`
+	Generator   string           `json:"generator"`
+	ManifestURL string           `json:"manifest_url"`
+	Robots      MetadataRobots   `json:"robots"`
+	// OpenGraph and Twitter are the page's og: and twitter: tags as declared.
+	OpenGraph           MetadataOpenGraph   `json:"open_graph"`
+	Twitter             MetadataTwitter     `json:"twitter"`
+	Alternates          []MetadataAlternate `json:"alternates"`
+	OEmbedURL           string              `json:"oembed_url"`
+	StructuredDataTypes []string            `json:"structured_data_types"`
+}
+
+// MetadataAuthor is one author of the page.
+type MetadataAuthor struct {
+	Name     string   `json:"name"`
+	URL      string   `json:"url"`
+	Profiles []string `json:"profiles"`
+}
+
+// MetadataImage is the page's share image, with what the page declares about
+// it. Width and Height are 0 when the page does not declare them.
+type MetadataImage struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	Alt    string `json:"alt"`
+	Type   string `json:"type"`
+}
+
+// MetadataVideo is the page's video.
+type MetadataVideo struct {
+	URL    string `json:"url"`
+	Type   string `json:"type"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+// MetadataIcon is an icon the page declares.
+type MetadataIcon struct {
+	URL   string `json:"url"`
+	Rel   string `json:"rel"`
+	Sizes string `json:"sizes"`
+	Type  string `json:"type"`
+}
+
+// MetadataFeed is an RSS, Atom or JSON feed.
+type MetadataFeed struct {
+	URL   string `json:"url"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+}
+
+// MetadataRobots says whether search engines may index the page and follow
+// its links.
+type MetadataRobots struct {
+	Index  bool `json:"index"`
+	Follow bool `json:"follow"`
+}
+
+// MetadataOpenGraph holds the page's og: tags as declared.
+type MetadataOpenGraph struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Image       string `json:"image"`
+	URL         string `json:"url"`
+	Type        string `json:"type"`
+	SiteName    string `json:"site_name"`
+	Locale      string `json:"locale"`
+}
+
+// MetadataTwitter holds the page's twitter: tags as declared.
+type MetadataTwitter struct {
+	Card        string `json:"card"`
+	Site        string `json:"site"`
+	Creator     string `json:"creator"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Image       string `json:"image"`
+}
+
+// MetadataAlternate is the page in another language.
+type MetadataAlternate struct {
+	Hreflang string `json:"hreflang"`
+	URL      string `json:"url"`
 }
 
 // Console message types.

@@ -112,16 +112,26 @@ func TestOperations(t *testing.T) {
 		{
 			name:  "meta",
 			path:  "/meta",
-			reply: jsonOK(`{"title":"Example Domain","description":"Examples.","language":"en","main_image_url":null,"favicon_url":"https://example.com/favicon.ico","author_name":"Jane Doe","feed_url":null,"publication_date":"2026-01-01T00:00:00Z","additional_author_information":{"twitter":"@janedoe"}}`),
+			reply: jsonOK(`{"canonical_url":"https://example.com/","title":"Example Domain","description":"Examples.","site_name":null,"type":"article","language":"en","locale":"en-US","authors":[{"name":"Jane Doe","url":null,"profiles":["https://x.com/janedoe"]}],"published_at":"2026-01-01T00:00:00Z","modified_at":null,"image":{"url":"https://example.com/cover.jpg","width":1200,"height":630,"alt":null,"type":null},"video":null,"favicon_url":"https://example.com/favicon.ico","icons":[],"logo_url":null,"feeds":[{"url":"https://example.com/feed.xml","type":"application/rss+xml","title":null}],"keywords":["a"],"theme_color":null,"generator":null,"manifest_url":null,"robots":{"index":true,"follow":false},"open_graph":{"title":"Example Domain","description":null,"image":null,"url":null,"type":"article","site_name":null,"locale":null},"twitter":{"card":"summary","site":null,"creator":null,"title":null,"description":null,"image":null},"alternates":[],"oembed_url":null,"structured_data_types":["Article"]}`),
 			call: func(c *Client) (any, error) {
 				r, err := c.Meta(ctx, "https://example.com", nil)
 				return data(r, err)
 			},
 			want: &Metadata{
-				Title: "Example Domain", Description: "Examples.", Language: "en",
-				FaviconURL: "https://example.com/favicon.ico", AuthorName: "Jane Doe",
-				PublicationDate:             "2026-01-01T00:00:00Z",
-				AdditionalAuthorInformation: map[string]any{"twitter": "@janedoe"},
+				CanonicalURL: "https://example.com/", Title: "Example Domain", Description: "Examples.",
+				Type: "article", Language: "en", Locale: "en-US",
+				Authors:             []MetadataAuthor{{Name: "Jane Doe", Profiles: []string{"https://x.com/janedoe"}}},
+				PublishedAt:         "2026-01-01T00:00:00Z",
+				Image:               &MetadataImage{URL: "https://example.com/cover.jpg", Width: 1200, Height: 630},
+				FaviconURL:          "https://example.com/favicon.ico",
+				Icons:               []MetadataIcon{},
+				Feeds:               []MetadataFeed{{URL: "https://example.com/feed.xml", Type: "application/rss+xml"}},
+				Keywords:            []string{"a"},
+				Robots:              MetadataRobots{Index: true},
+				OpenGraph:           MetadataOpenGraph{Title: "Example Domain", Type: "article"},
+				Twitter:             MetadataTwitter{Card: "summary"},
+				Alternates:          []MetadataAlternate{},
+				StructuredDataTypes: []string{"Article"},
 			},
 			wantBody: map[string]any{"url": "https://example.com", "sync": true},
 		},
