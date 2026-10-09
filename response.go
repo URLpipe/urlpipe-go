@@ -25,7 +25,8 @@ const (
 
 // Response is what every method returns. Data is typed by the operation:
 // string for Markdown, HTML and Summarize, *Screenshot, *Metadata,
-// []string for Keywords, []ConsoleEntry, *Lighthouse and *ScrapeResult.
+// []string for Keywords, []ConsoleEntry, *Technologies, *Lighthouse and
+// *ScrapeResult.
 // Data is only set when Status is [StatusCompleted]; otherwise it is the
 // zero value.
 type Response[T any] struct {

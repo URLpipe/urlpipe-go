@@ -1,6 +1,6 @@
 # urlpipe-go
 
-Turn any URL into clean data from Go: Markdown, rendered HTML, a full-page screenshot, metadata, a summary, keywords, console errors or a Lighthouse audit, each page rendered in real Chrome.
+Turn any URL into clean data from Go: Markdown, rendered HTML, a full-page screenshot, metadata, a summary, keywords, console errors, a Lighthouse audit or the technologies it is built with, each page rendered in real Chrome.
 
 This is the official Go client for [URLpipe](https://urlpipe.dev). It uses the standard library only, and the repository also ships `urlpipe`, a [command-line tool](#command-line-tool) built on it.
 
@@ -81,6 +81,7 @@ sum, _ := client.Summarize(ctx, url, nil)   // Data: string, Markdown
 meta, _ := client.Meta(ctx, url, nil)       // Data: *urlpipe.Metadata
 kw, _ := client.Keywords(ctx, url, nil)     // Data: []string
 logs, _ := client.Console(ctx, url, nil)    // Data: []urlpipe.ConsoleEntry
+tech, _ := client.Technologies(ctx, url, nil) // Data: *urlpipe.Technologies
 
 fmt.Println(meta.Data.Title, meta.Data.Language, meta.Data.PublishedAt)
 if meta.Data.Image != nil {
@@ -286,6 +287,7 @@ urlpipe screenshot https://example.com --width 390 --scale 2 -o mobile.png
 urlpipe screenshot example.com --dark --viewport-only        # writes example.com.png
 urlpipe meta example.com | jq .title
 urlpipe keywords example.com --json
+urlpipe technologies example.com                           # one technology per line, with its version
 urlpipe summarize https://example.com/post
 urlpipe scrape example.com --ops markdown,meta,console
 urlpipe markdown example.com --async                          # prints a token

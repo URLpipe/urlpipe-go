@@ -78,6 +78,9 @@ func api(w http.ResponseWriter, r *http.Request, body map[string]any) {
 	case "/console":
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `[{"type":"warning","text":"old API"},{"type":"error","text":"boom\nat line 2"}]`)
+	case "/technologies":
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"final_url":"https://example.com/","technologies":[{"name":"WordPress","slug":"wordpress","version":"6.4.2","confidence":100},{"name":"PHP","slug":"php","version":null,"confidence":100}]}`)
 	case "/lighthouse":
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"url":"https://example.com","device":"mobile","categories":{"performance":{"score":0.72},"accessibility":{"score":1},"best-practices":{"score":0.96},"seo":{"score":null}},"metrics":{"largest-contentful-paint":{"displayValue":"2.5 s"},"cumulative-layout-shift":{"displayValue":"0.01"}}}`)
@@ -215,6 +218,15 @@ func TestConsoleKeepsEachEntryOnOneLine(t *testing.T) {
 	}
 	if out != "warning: old API\nerror: boom\\nat line 2\n" {
 		t.Fatalf("stdout %q", out)
+	}
+}
+
+func TestTechnologiesWritesOnePerLineWithItsVersion(t *testing.T) {
+	isolate(t)
+	s := newStub(t, api)
+	code, out, _ := cli(t, "", "technologies", "example.com", "--api-key", "k", "--base-url", s.URL)
+	if code != exitOK || out != "WordPress 6.4.2\nPHP\n" {
+		t.Fatalf("exit %d, stdout %q", code, out)
 	}
 }
 

@@ -73,6 +73,25 @@ func writeConsole(w io.Writer, entries []urlpipe.ConsoleEntry, asJSON bool) erro
 	return nil
 }
 
+// writeTechnologies writes one technology per line, with its version when
+// there is one.
+func writeTechnologies(w io.Writer, result *urlpipe.Technologies, asJSON bool) error {
+	if asJSON {
+		return writeJSON(w, result)
+	}
+	if result == nil {
+		return nil
+	}
+	for _, t := range result.Technologies {
+		if t.Version != "" {
+			fmt.Fprintf(w, "%s %s\n", t.Name, t.Version)
+		} else {
+			fmt.Fprintln(w, t.Name)
+		}
+	}
+	return nil
+}
+
 // countErrors counts the entries --fail-on-errors fails on: errors and
 // exceptions, not warnings.
 func countErrors(entries []urlpipe.ConsoleEntry) int {

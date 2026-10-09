@@ -139,6 +139,39 @@ type ConsoleEntry struct {
 	Text string `json:"text"`
 }
 
+// Technologies is the result of [Client.Technologies].
+type Technologies struct {
+	// FinalURL is where the page ended up, after its redirects.
+	FinalURL string `json:"final_url"`
+	// Technologies is every technology detected, most certain first.
+	Technologies []Technology `json:"technologies"`
+}
+
+// Technology is one technology a page is built with.
+type Technology struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	// Version is empty when the page does not give it away.
+	Version string `json:"version"`
+	// Confidence is how sure the detection is, 0 to 100.
+	Confidence  int                  `json:"confidence"`
+	Categories  []TechnologyCategory `json:"categories"`
+	Website     string               `json:"website"`
+	Description string               `json:"description"`
+	CPE         string               `json:"cpe"`
+	// DetectedBy names the signals that gave it away: "headers", "cookies",
+	// "js", "meta" and so on. Empty for a technology that is only implied.
+	DetectedBy []string `json:"detected_by"`
+	// ImpliedBy names the detected technologies that imply this one.
+	ImpliedBy []string `json:"implied_by"`
+}
+
+// TechnologyCategory is a kind of technology, such as {"cms", "CMS"}.
+type TechnologyCategory struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
 // Screenshot is the decoded image from [Client.Screenshot].
 type Screenshot struct {
 	// Data is the image itself.
@@ -359,6 +392,11 @@ func (s *ScrapeResult) Console() ([]ConsoleEntry, error) {
 	return scrapeGet[[]ConsoleEntry](s, OperationConsole)
 }
 
+// Technologies is the technologies operation's result.
+func (s *ScrapeResult) Technologies() (*Technologies, error) {
+	return scrapeGet[*Technologies](s, OperationTechnologies)
+}
+
 // Lighthouse is the lighthouse operation's result.
 func (s *ScrapeResult) Lighthouse() (*Lighthouse, error) {
 	return scrapeGet[*Lighthouse](s, OperationLighthouse)
@@ -421,6 +459,8 @@ func decodeJSONResult(op Operation, raw json.RawMessage, resultURL string) (any,
 		v, err = decodeInto[[]string](raw)
 	case OperationConsole:
 		v, err = decodeInto[[]ConsoleEntry](raw)
+	case OperationTechnologies:
+		v, err = decodeInto[*Technologies](raw)
 	case OperationLighthouse:
 		v, err = decodeInto[*Lighthouse](raw)
 	case OperationScrape:

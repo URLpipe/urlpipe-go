@@ -44,7 +44,8 @@ const exitCodesHelp = `Exit codes:
 func mainHelp() string {
 	var b strings.Builder
 	b.WriteString("urlpipe turns any URL into Markdown, rendered HTML, a screenshot, metadata,\n")
-	b.WriteString("keywords, a summary, console errors or a Lighthouse audit, from the terminal.\n")
+	b.WriteString("keywords, a summary, console errors, a Lighthouse audit or the technologies it\n")
+	b.WriteString("is built with, from the terminal.\n")
 	b.WriteString("Pages are rendered in real Chrome, so JavaScript-heavy sites work.\n\n")
 	b.WriteString("Usage:\n  urlpipe <command> [arguments] [flags]\n\nCommands:\n")
 	width := 0

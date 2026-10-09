@@ -11,15 +11,16 @@ type Operation string
 
 // The operations the API runs.
 const (
-	OperationMarkdown   Operation = "markdown"
-	OperationHTML       Operation = "html"
-	OperationSummarize  Operation = "summarize"
-	OperationScreenshot Operation = "screenshot"
-	OperationMeta       Operation = "meta"
-	OperationKeywords   Operation = "keywords"
-	OperationConsole    Operation = "console"
-	OperationLighthouse Operation = "lighthouse"
-	OperationScrape     Operation = "scrape"
+	OperationMarkdown     Operation = "markdown"
+	OperationHTML         Operation = "html"
+	OperationSummarize    Operation = "summarize"
+	OperationScreenshot   Operation = "screenshot"
+	OperationMeta         Operation = "meta"
+	OperationKeywords     Operation = "keywords"
+	OperationConsole      Operation = "console"
+	OperationTechnologies Operation = "technologies"
+	OperationLighthouse   Operation = "lighthouse"
+	OperationScrape       Operation = "scrape"
 )
 
 // MaxAge is how fresh a cached result must be to be accepted. The zero

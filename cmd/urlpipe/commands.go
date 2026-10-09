@@ -109,6 +109,15 @@ func init() {
 			run: cmdConsole,
 		},
 		{
+			name: "technologies", synopsis: "technologies <url> [--json] [flags]", kind: allAnalysisFlags,
+			summary: "What the site is built with, with versions (1 credit)",
+			about: "Writes the technologies the page is built with — its CMS, frameworks, analytics,\n" +
+				"CDN and web server — most certain first, one per line, each followed by its version\n" +
+				"when the page gives it away. Costs 1 credit; a cached result is free.",
+			flags: "      --json              Write the whole result as JSON: categories, confidence, signals\n",
+			run:   cmdTechnologies,
+		},
+		{
 			name: "lighthouse", synopsis: "lighthouse <url> [--device mobile|desktop] [--min-score N] [--json] [flags]", kind: allAnalysisFlags,
 			summary: "A Lighthouse audit: category scores and metrics (2 credits)",
 			about: "Runs a Lighthouse audit and writes a summary: one line per category score (0-100),\n" +
@@ -134,7 +143,8 @@ func init() {
 				"Operations fail independently: a failed one is reported on stderr and the exit\n" +
 				"code stays 0 while at least one succeeded. Each operation is billed as usual.",
 			flags: `      --ops LIST          Comma-separated: markdown, html, summarize, screenshot,
-                          meta, keywords, console, lighthouse (required)
+                          meta, keywords, console, technologies, lighthouse
+                          (required)
       --device DEVICE     The lighthouse operation's device: mobile or desktop
       --include-audits    Add all 150+ audits to the lighthouse operation
 `,
@@ -149,11 +159,12 @@ func init() {
 				"(a screenshot then stays Base64). When the analysis is still running, result\n" +
 				"exits 4; add --wait to wait for it instead.",
 			flags: `      --op OPERATION      markdown, html, summarize, screenshot, meta, keywords,
-                          console, lighthouse or scrape
+                          console, technologies, lighthouse or scrape
       --wait              Wait until the analysis finishes (see --timeout)
       --interval D        How often to check while waiting (default 2s)
   -o, --output FILE       With --op screenshot: where to write the image
-      --json              With --op keywords, console or lighthouse: write JSON
+      --json              With --op keywords, console, technologies or lighthouse:
+                          write JSON
 `,
 			run: cmdResult,
 		},
@@ -413,6 +424,28 @@ func cmdKeywords(e *env, args []string) int {
 	return exitOK
 }
 
+func cmdTechnologies(e *env, args []string) int {
+	var asJSON bool
+	inv, code, ok := e.prepare(lookup("technologies"), args, func(fs *flag.FlagSet) { fs.BoolVar(&asJSON, "json", false, "") })
+	if !ok {
+		return code
+	}
+	defer inv.cancel()
+	res, err := inv.client.Technologies(inv.ctx, inv.url, &inv.opts)
+	if err != nil {
+		return inv.fail(err)
+	}
+	if !res.Completed() {
+		return inv.accepted(res.Token, res.Meta)
+	}
+	if err := writeTechnologies(e.stdout, res.Data, asJSON); err != nil {
+		e.errorf("%s", err)
+		return exitAPIError
+	}
+	inv.verbose(res.Token, res.Meta)
+	return exitOK
+}
+
 func cmdConsole(e *env, args []string) int {
 	var asJSON, failOnErrors bool
 	cmd := lookup("console")
@@ -583,7 +616,7 @@ func reportScrapeFailures(e *env, s *urlpipe.ScrapeResult, token string) {
 var resultOperations = []urlpipe.Operation{
 	urlpipe.OperationMarkdown, urlpipe.OperationHTML, urlpipe.OperationSummarize,
 	urlpipe.OperationScreenshot, urlpipe.OperationMeta, urlpipe.OperationKeywords,
-	urlpipe.OperationConsole, urlpipe.OperationLighthouse, urlpipe.OperationScrape,
+	urlpipe.OperationConsole, urlpipe.OperationTechnologies, urlpipe.OperationLighthouse, urlpipe.OperationScrape,
 }
 
 func cmdResult(e *env, args []string) int {
@@ -678,6 +711,8 @@ func writeResult(e *env, op urlpipe.Operation, res *urlpipe.Response[any], outpu
 		err = writeKeywords(e.stdout, data, asJSON)
 	case []urlpipe.ConsoleEntry:
 		err = writeConsole(e.stdout, data, asJSON)
+	case *urlpipe.Technologies:
+		err = writeTechnologies(e.stdout, data, asJSON)
 	case *urlpipe.Lighthouse:
 		err = writeLighthouse(e.stdout, data, asJSON)
 	case *urlpipe.ScrapeResult:

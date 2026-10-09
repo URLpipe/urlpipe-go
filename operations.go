@@ -86,6 +86,17 @@ func (c *Client) Console(ctx context.Context, url string, opts *Options) (*Respo
 	return typed[[]ConsoleEntry](r), nil
 }
 
+// Technologies returns what the page is built with: its CMS, frameworks,
+// analytics, CDN and web server, each with its version when the page gives
+// it away, most certain first (1 credit).
+func (c *Client) Technologies(ctx context.Context, url string, opts *Options) (*Response[*Technologies], error) {
+	r, err := c.run(ctx, OperationTechnologies, url, opts, nil)
+	if err != nil {
+		return nil, err
+	}
+	return typed[*Technologies](r), nil
+}
+
 // Lighthouse runs a Lighthouse audit of the page (2 credits). Audits can
 // outlast the API's 60-second sync window; the client then polls for the
 // result for you, up to the wait timeout.

@@ -158,6 +158,21 @@ func TestOperations(t *testing.T) {
 			wantBody: map[string]any{"url": "https://example.com", "sync": true},
 		},
 		{
+			name:  "technologies",
+			path:  "/technologies",
+			reply: jsonOK(`{"final_url":"https://example.com/","technologies":[{"name":"WordPress","slug":"wordpress","version":"6.4.2","confidence":100,"categories":[{"slug":"cms","name":"CMS"}],"website":"https://wordpress.org","description":null,"cpe":null,"detected_by":["meta"],"implied_by":[]}]}`),
+			call: func(c *Client) (any, error) {
+				r, err := c.Technologies(ctx, "https://example.com", nil)
+				return data(r, err)
+			},
+			want: &Technologies{FinalURL: "https://example.com/", Technologies: []Technology{{
+				Name: "WordPress", Slug: "wordpress", Version: "6.4.2", Confidence: 100,
+				Categories: []TechnologyCategory{{Slug: "cms", Name: "CMS"}}, Website: "https://wordpress.org",
+				DetectedBy: []string{"meta"}, ImpliedBy: []string{},
+			}}},
+			wantBody: map[string]any{"url": "https://example.com", "sync": true},
+		},
+		{
 			name:  "lighthouse",
 			path:  "/lighthouse",
 			reply: jsonOK(lighthouseJSON),
@@ -626,6 +641,7 @@ func TestScrapeAccessors(t *testing.T) {
 		"meta":{"success":true,"result":{"title":"Example Domain","language":"en"},"cached":true},
 		"keywords":{"success":true,"result":["a","b"],"cached":false},
 		"console":{"success":true,"result":[],"cached":false},
+		"technologies":{"success":true,"result":{"final_url":"https://example.com/","technologies":[{"name":"Nginx","version":"1.25.3"}]},"cached":false},
 		"screenshot":{"success":true,"result":"`+b64+`","cached":false},
 		"lighthouse":{"success":false,"error":"processing_timeout","cached":false}}}`))
 	r, err := c.Scrape(ctx, "https://example.com", []Operation{OperationMarkdown}, nil)
@@ -654,6 +670,9 @@ func TestScrapeAccessors(t *testing.T) {
 	}
 	if con, err := s.Console(); err != nil || con == nil || len(con) != 0 {
 		t.Errorf("console = %#v %v", con, err)
+	}
+	if tech, err := s.Technologies(); err != nil || len(tech.Technologies) != 1 || tech.Technologies[0].Version != "1.25.3" {
+		t.Errorf("technologies = %+v %v", tech, err)
 	}
 	if shot, err := s.Screenshot(); err != nil || !reflect.DeepEqual(shot.Data, pngBytes) || shot.MIMEType != "image/png" {
 		t.Errorf("screenshot = %+v %v", shot, err)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Client.Technologies` detects what a page is built with (`POST /technologies`): its CMS, frameworks, analytics, CDN and web server, each with its version, a confidence and the signals it was detected by. `Technologies`, `Technology` and `TechnologyCategory` describe the result, `OperationTechnologies` is an operation of a scrape, and `ScrapeResult.Technologies` reads it there.
+- `urlpipe technologies <url>` writes them one per line, or the whole result with `--json`.
 - `Meta.FinalURL` is the address the page ended on, after its redirects (the `X-Final-Url` header). `Metadata`, `ScrapeResult` and `WebhookEvent` carry it as `FinalURL` too.
 - `Metadata` carries the fixed shape of `/meta`: `CanonicalURL`, `Title`, `Description`, `SiteName`, `Type`, `Language`, `Locale`, `Authors`, `PublishedAt`, `ModifiedAt`, `Image`, `Video`, `FaviconURL`, `Icons`, `LogoURL`, `Feeds`, `Keywords`, `ThemeColor`, `Generator`, `ManifestURL`, `Robots`, `OpenGraph`, `Twitter`, `Alternates`, `OEmbedURL` and `StructuredDataTypes`, with a type for each nested object. `MainImageURL`, `AuthorName`, `PublicationDate`, `FeedURL` and `AdditionalAuthorInformation` are gone: read `Image.URL`, `Authors`, `PublishedAt` and `Feeds`.
 - `urlpipe meta` describes the new fields, and costs 1 credit.
