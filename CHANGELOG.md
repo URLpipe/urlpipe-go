@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-10-12
 
 - `Client.PDF` returns the whole rendered page as a PDF (`POST /pdf`): a `*PDF` with the decoded `Data`, `MIMEType`, `ResultURL` and `Save`. `PDFOptions.PDF` chooses the paper, orientation, margins, scale, backgrounds, the print or screen stylesheet and `single_page`.
 - `Client.Extract` returns data from a page in a schema you define (`POST /extract`): pass `[]Field` and get an `*Extraction` with exactly those keys, in order — `Values`, `Keys`, `Raw`, and `Decode` to read it into a struct. `ExtractOptions.Instructions` adds guidance in plain words.
