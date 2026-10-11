@@ -24,9 +24,9 @@ const (
 )
 
 // Response is what every method returns. Data is typed by the operation:
-// string for Markdown, HTML and Summarize, *Screenshot, *Metadata,
-// []string for Keywords, []ConsoleEntry, *Technologies, *Lighthouse and
-// *ScrapeResult.
+// string for Markdown, HTML and Summarize, *Screenshot, *PDF, *Metadata,
+// []string for Keywords, *Extraction, []ConsoleEntry, *Technologies,
+// *Lighthouse and *ScrapeResult.
 // Data is only set when Status is [StatusCompleted]; otherwise it is the
 // zero value.
 type Response[T any] struct {
@@ -58,7 +58,7 @@ type Meta struct {
 	Quota            Quota
 	// ConcurrencyLimit is how many requests the plan runs in parallel.
 	ConcurrencyLimit *Amount
-	// ResultURL is a link to a screenshot that needs no API key.
+	// ResultURL is a link to a screenshot or a PDF that needs no API key.
 	ResultURL string
 	// FinalURL is where the page ended up, after its redirects.
 	FinalURL string

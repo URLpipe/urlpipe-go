@@ -1,6 +1,6 @@
 # urlpipe-go
 
-Turn any URL into clean data from Go: Markdown, rendered HTML, a full-page screenshot, metadata, a summary, keywords, console errors, a Lighthouse audit or the technologies it is built with, each page rendered in real Chrome.
+Turn any URL into clean data from Go: Markdown, rendered HTML, a full-page screenshot, a PDF, metadata, a summary, keywords, data in a schema you define, console errors, a Lighthouse audit or the technologies it is built with, each page rendered in real Chrome.
 
 This is the official Go client for [URLpipe](https://urlpipe.dev). It uses the standard library only, and the repository also ships `urlpipe`, a [command-line tool](#command-line-tool) built on it.
 
@@ -108,6 +108,50 @@ fmt.Println(shot.Data.ResultURL) // put it straight in an <img>
 err = shot.Data.Save("example.webp")
 ```
 
+### PDF
+
+The whole rendered page, printed after it is scrolled through so its lazy images are in:
+
+```go
+pdf, err := client.PDF(ctx, "https://example.com/invoice", &urlpipe.PDFOptions{
+	PDF: map[string]any{"paper_size": "letter", "landscape": true},
+})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(pdf.Data.ResultURL) // a link that needs no API key
+err = pdf.Data.Save("invoice.pdf")
+```
+
+### Extract: data in a schema you define
+
+Name the fields you want and the result has exactly those keys, in that order, null where the page gives no value:
+
+```go
+res, err := client.Extract(ctx, "https://example.com/products/trail-shoe",
+	[]urlpipe.Field{
+		{Name: "name", Type: "string"},
+		{Name: "price", Type: "number", Description: "The current price, without the currency"},
+		{Name: "in_stock", Type: "boolean"},
+		{Name: "sizes", Type: "array", Items: "string"},
+	},
+	&urlpipe.ExtractOptions{Instructions: "Ignore the related products."})
+if err != nil {
+	log.Fatal(err)
+}
+
+var product struct {
+	Name    string   `json:"name"`
+	Price   *float64 `json:"price"`
+	InStock *bool    `json:"in_stock"`
+	Sizes   []string `json:"sizes"`
+}
+err = res.Data.Decode(&product)
+// res.Data.Values holds the same as a map, res.Data.Keys the fields in order.
+```
+
+A field's `Type` is `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `url`, `email`, `object` (with its own `Fields`) or `array` (with `Items`: a type name, or a `Field` without a `Name`).
+
 ### Lighthouse
 
 ```go
@@ -134,6 +178,8 @@ meta, err := res.Data.Meta()
 shot, err := res.Data.Screenshot() // decoded, like Client.Screenshot
 ```
 
+`ScrapeOptions` carries each operation's own settings: `Screenshot`, `PDF`, `Fields` and `Instructions` for an extract, `Device` and `IncludeAudits` for an audit. `res.Data.PDF()` and `res.Data.Extract()` read those two.
+
 `res.Data.Order` lists the operations in the order you asked for them. Operations fail independently. An accessor returns a `*urlpipe.OperationError` for an operation that failed; its `Pending()` is true for a Lighthouse audit that was still running (fetch the scrape again with `client.Result(ctx, res.Token, urlpipe.OperationScrape)`). When every operation fails, `Scrape` returns an `*urlpipe.AnalysisFailedError` whose `Scrape` field holds each operation's error.
 
 ### Options
@@ -145,13 +191,13 @@ res, err := client.Markdown(ctx, url, &urlpipe.Options{
 	MaxAge:         urlpipe.MaxAgeString("3 days"), // or MaxAgeSeconds(3600), MaxAgeDuration(time.Hour)
 	Labels:         map[string]string{"client": "acme"},
 	Residential:    true,
-	PageOptions:    map[string]any{"block_ads": true, "block_cookie_banners": true, "remove_selectors": []string{".newsletter"}},
+	PageOptions:    map[string]any{"block_ads": true, "block_cookie_banners": true, "block_popups": true, "remove_selectors": []string{".related"}},
 	IdempotencyKey: "order-1234",
 	Extra:          map[string]any{"some_new_param": true}, // merged into the body as-is
 })
 ```
 
-`ScreenshotOptions`, `LighthouseOptions` and `ScrapeOptions` embed `Options` and add their own fields. Cached results are free: `MaxAgeSeconds(0)` forces a fresh analysis, and a wider `MaxAge` lowers your bill.
+`ScreenshotOptions`, `PDFOptions`, `ExtractOptions`, `LighthouseOptions` and `ScrapeOptions` embed `Options` and add their own fields. Cached results are free: `MaxAgeSeconds(0)` forces a fresh analysis, and a wider `MaxAge` lowers your bill.
 
 ### Meta
 
@@ -187,7 +233,7 @@ res, err := client.Wait(ctx, accepted.Token, urlpipe.OperationLighthouse, &urlpi
 audit := res.Data.(*urlpipe.Lighthouse)
 ```
 
-`GET /result/:token` does not say which operation made a token, so `Result` and `Wait` take the operation as a hint and type `Data` as that operation's method would. Pass `""` and a JSON result decodes into `any` while a text result stays a `string`, so a screenshot stays Base64: use `client.Wait(ctx, token, urlpipe.OperationScreenshot, nil)` to get a decoded `*Screenshot`.
+`GET /result/:token` does not say which operation made a token, so `Result` and `Wait` take the operation as a hint and type `Data` as that operation's method would. Pass `""` and a JSON result decodes into `any` while a text result stays a `string`, so a screenshot or a PDF stays Base64: use `client.Wait(ctx, token, urlpipe.OperationScreenshot, nil)` to get a decoded `*Screenshot`, and `urlpipe.OperationPDF` for a `*PDF`.
 
 `client.Result(ctx, token, op)` is a single fetch: a finished result comes back with `StatusCompleted`, one still running with `StatusProcessing` and no error.
 
@@ -285,7 +331,9 @@ urlpipe markdown example.com > page.md
 urlpipe html https://example.com | grep -c "<a "
 urlpipe screenshot https://example.com --width 390 --scale 2 -o mobile.png
 urlpipe screenshot example.com --dark --viewport-only        # writes example.com.png
+urlpipe pdf https://example.com/invoice --paper letter -o invoice.pdf
 urlpipe meta example.com | jq .title
+urlpipe extract example.com/products/trail-shoe --field name:string --field price:number | jq .price
 urlpipe keywords example.com --json
 urlpipe technologies example.com                           # one technology per line, with its version
 urlpipe summarize https://example.com/post
@@ -294,7 +342,7 @@ urlpipe markdown example.com --async                          # prints a token
 urlpipe result TOKEN --op markdown --wait
 ```
 
-Every analysis command takes `--max-age`, `--label key=value`, `--residential`, `--async`, `--block-ads`, `--block-cookie-banners`, `--wait-for CSS`, `--timeout` and `-v` (print the cache status, cost and credits left). `urlpipe help <command>` lists a command's own flags.
+Every analysis command takes `--max-age`, `--label key=value`, `--residential`, `--async`, `--block-ads`, `--block-cookie-banners`, `--block-popups`, `--wait-for CSS`, `--timeout` and `-v` (print the cache status, cost and credits left). `urlpipe help <command>` lists a command's own flags.
 
 ### In CI
 

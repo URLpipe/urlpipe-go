@@ -17,6 +17,8 @@ const sharedFlagsHelp = `Shared flags:
       --block-ads         Block ads before reading the page
       --block-cookie-banners
                           Remove cookie banners before reading the page
+      --block-popups      Remove newsletter, app-install and promotional popups
+                          before reading the page
       --wait-for CSS      Wait up to 10 s for this element before reading the page
       --timeout D         Give up after this long, such as 90s or 5m
   -v, --verbose           Print the token, cache status, cost, credits left and
@@ -43,9 +45,9 @@ const exitCodesHelp = `Exit codes:
 
 func mainHelp() string {
 	var b strings.Builder
-	b.WriteString("urlpipe turns any URL into Markdown, rendered HTML, a screenshot, metadata,\n")
-	b.WriteString("keywords, a summary, console errors, a Lighthouse audit or the technologies it\n")
-	b.WriteString("is built with, from the terminal.\n")
+	b.WriteString("urlpipe turns any URL into Markdown, rendered HTML, a screenshot, a PDF, metadata,\n")
+	b.WriteString("keywords, a summary, data in a schema you define, console errors, a Lighthouse\n")
+	b.WriteString("audit or the technologies it is built with, from the terminal.\n")
 	b.WriteString("Pages are rendered in real Chrome, so JavaScript-heavy sites work.\n\n")
 	b.WriteString("Usage:\n  urlpipe <command> [arguments] [flags]\n\nCommands:\n")
 	width := 0
@@ -60,6 +62,8 @@ func mainHelp() string {
 	b.WriteString("\nExamples:\n")
 	b.WriteString("  urlpipe markdown example.com > page.md\n")
 	b.WriteString("  urlpipe screenshot https://example.com --width 390 --scale 2\n")
+	b.WriteString("  urlpipe pdf https://example.com/invoice -o invoice.pdf\n")
+	b.WriteString("  urlpipe extract \"$URL\" --field name:string --field price:number\n")
 	b.WriteString("  urlpipe console \"$URL\" --fail-on-errors\n")
 	b.WriteString("  urlpipe lighthouse \"$URL\" --device desktop --min-score 90\n\n")
 	b.WriteString(exitCodesHelp)

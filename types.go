@@ -188,7 +188,9 @@ func (s *Screenshot) Save(path string) error {
 	return os.WriteFile(path, s.Data, 0o644)
 }
 
-func decodeScreenshot(b64 string, resultURL string) (*Screenshot, error) {
+// decodeBase64 reads a Base64 body, padded or not, whatever whitespace it
+// was wrapped with.
+func decodeBase64(b64, what string) ([]byte, error) {
 	b64 = strings.Map(func(r rune) rune {
 		switch r {
 		case '\n', '\r', ' ', '\t':
@@ -200,10 +202,102 @@ func decodeScreenshot(b64 string, resultURL string) (*Screenshot, error) {
 	if err != nil {
 		data, err = base64.RawStdEncoding.DecodeString(b64)
 		if err != nil {
-			return nil, fmt.Errorf("urlpipe: decoding the screenshot's Base64: %w", err)
+			return nil, fmt.Errorf("urlpipe: decoding the %s's Base64: %w", what, err)
 		}
 	}
+	return data, nil
+}
+
+func decodeScreenshot(b64 string, resultURL string) (*Screenshot, error) {
+	data, err := decodeBase64(b64, "screenshot")
+	if err != nil {
+		return nil, err
+	}
 	return &Screenshot{Data: data, MIMEType: detectMIME(data), ResultURL: resultURL}, nil
+}
+
+// PDF is the decoded file from [Client.PDF].
+type PDF struct {
+	// Data is the PDF itself.
+	Data []byte
+	// MIMEType is application/pdf.
+	MIMEType string
+	// ResultURL is a link to the PDF that needs no API key, valid for the
+	// 30 days the result is kept. Empty when the response carried none.
+	ResultURL string
+}
+
+// Save writes the PDF to path.
+func (p *PDF) Save(path string) error {
+	return os.WriteFile(path, p.Data, 0o644)
+}
+
+func decodePDF(b64 string, resultURL string) (*PDF, error) {
+	data, err := decodeBase64(b64, "PDF")
+	if err != nil {
+		return nil, err
+	}
+	return &PDF{Data: data, MIMEType: "application/pdf", ResultURL: resultURL}, nil
+}
+
+// Extraction is the result of [Client.Extract]: one value per requested
+// field.
+type Extraction struct {
+	// Values holds each field's value under its name: a string, float64,
+	// bool, map[string]any or []any, or nil where the page gives no value.
+	Values map[string]any
+	// Keys lists the fields in the order they were asked for.
+	Keys []string
+	// Raw is the result exactly as the API sent it.
+	Raw json.RawMessage
+}
+
+// Decode reads the extraction into v, as [json.Unmarshal] would: a pointer
+// to a struct whose json tags are the field names.
+func (x *Extraction) Decode(v any) error {
+	return json.Unmarshal(x.Raw, v)
+}
+
+// MarshalJSON writes the extraction as the API sent it, keys in order.
+func (x *Extraction) MarshalJSON() ([]byte, error) {
+	if len(x.Raw) == 0 {
+		return []byte("null"), nil
+	}
+	return x.Raw, nil
+}
+
+// UnmarshalJSON decodes the object and records its keys' order.
+func (x *Extraction) UnmarshalJSON(b []byte) error {
+	*x = Extraction{Raw: append(json.RawMessage(nil), b...)}
+	if err := json.Unmarshal(b, &x.Values); err != nil {
+		return err
+	}
+	keys, err := objectKeys(b)
+	x.Keys = keys
+	return err
+}
+
+// objectKeys lists a JSON object's keys in the order they appear.
+func objectKeys(b []byte) ([]string, error) {
+	var keys []string
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if _, err := dec.Token(); err != nil { // {
+		return nil, err
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		if k, ok := key.(string); ok {
+			keys = append(keys, k)
+		}
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return nil, err
+		}
+	}
+	return keys, nil
 }
 
 func detectMIME(b []byte) string {
@@ -264,7 +358,7 @@ func (l *Lighthouse) UnmarshalJSON(b []byte) error {
 }
 
 // ScrapeResult is the result of [Client.Scrape]: one entry per requested
-// operation. Use the typed accessors (Markdown, Meta, Screenshot, ...) to
+// operation. Use the typed accessors (Markdown, Meta, Screenshot, PDF, ...) to
 // read an operation's result.
 type ScrapeResult struct {
 	URL string `json:"url"`
@@ -293,24 +387,11 @@ func (s *ScrapeResult) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(aux.Operations, &s.Operations); err != nil {
 		return err
 	}
-	dec := json.NewDecoder(bytes.NewReader(aux.Operations))
-	if _, err := dec.Token(); err != nil { // {
-		return err
+	keys, err := objectKeys(aux.Operations)
+	for _, k := range keys {
+		s.Order = append(s.Order, Operation(k))
 	}
-	for dec.More() {
-		key, err := dec.Token()
-		if err != nil {
-			return err
-		}
-		if k, ok := key.(string); ok {
-			s.Order = append(s.Order, Operation(k))
-		}
-		var skip json.RawMessage
-		if err := dec.Decode(&skip); err != nil {
-			return err
-		}
-	}
-	return nil
+	return err
 }
 
 // ScrapeOperation is one operation's outcome inside a scrape.
@@ -379,6 +460,14 @@ func (s *ScrapeResult) Screenshot() (*Screenshot, error) {
 	return scrapeGet[*Screenshot](s, OperationScreenshot)
 }
 
+// PDF is the pdf operation's file, decoded.
+func (s *ScrapeResult) PDF() (*PDF, error) { return scrapeGet[*PDF](s, OperationPDF) }
+
+// Extract is the extract operation's result.
+func (s *ScrapeResult) Extract() (*Extraction, error) {
+	return scrapeGet[*Extraction](s, OperationExtract)
+}
+
 // Meta is the meta operation's result.
 func (s *ScrapeResult) Meta() (*Metadata, error) { return scrapeGet[*Metadata](s, OperationMeta) }
 
@@ -405,7 +494,7 @@ func (s *ScrapeResult) Lighthouse() (*Lighthouse, error) {
 // isText reports whether op answers in text/plain.
 func isText(op Operation) bool {
 	switch op {
-	case OperationMarkdown, OperationHTML, OperationSummarize, OperationScreenshot:
+	case OperationMarkdown, OperationHTML, OperationSummarize, OperationScreenshot, OperationPDF:
 		return true
 	}
 	return false
@@ -426,6 +515,8 @@ func decodeBody(op Operation, body []byte, contentType, resultURL string) (any, 
 		return string(body), nil
 	case op == OperationScreenshot:
 		return decodeScreenshot(string(body), resultURL)
+	case op == OperationPDF:
+		return decodePDF(string(body), resultURL)
 	case isText(op):
 		return string(body), nil
 	}
@@ -446,6 +537,9 @@ func decodeJSONResult(op Operation, raw json.RawMessage, resultURL string) (any,
 		if op == OperationScreenshot {
 			return decodeScreenshot(s, resultURL)
 		}
+		if op == OperationPDF {
+			return decodePDF(s, resultURL)
+		}
 		return s, nil
 	}
 	var (
@@ -457,6 +551,8 @@ func decodeJSONResult(op Operation, raw json.RawMessage, resultURL string) (any,
 		v, err = decodeInto[*Metadata](raw)
 	case OperationKeywords:
 		v, err = decodeInto[[]string](raw)
+	case OperationExtract:
+		v, err = decodeInto[*Extraction](raw)
 	case OperationConsole:
 		v, err = decodeInto[[]ConsoleEntry](raw)
 	case OperationTechnologies:

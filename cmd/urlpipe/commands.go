@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"math"
+	"os"
 	"strings"
 	"time"
 
@@ -80,6 +83,24 @@ func init() {
 			run: cmdScreenshot,
 		},
 		{
+			name: "pdf", synopsis: "pdf <url> [-o file] [flags]", kind: allAnalysisFlags,
+			summary: "The whole rendered page as a PDF, saved to a file (1 credit)",
+			about: "Saves the page as a PDF, printed after it is scrolled through so its lazy images\n" +
+				"are in. Without -o the file is named after the host, such as example.com.pdf;\n" +
+				"-o - writes the PDF to stdout. The path written, then the PDF's link (it needs no\n" +
+				"API key), go to stderr. Costs 1 credit whatever the options; a cached result is free.",
+			flags: `  -o, --output FILE       Where to write the PDF; - for stdout
+      --paper SIZE        letter, legal, tabloid, a3, a4 (default) or a5
+      --landscape         Turn the paper sideways
+      --margin N          Margin on every side in millimetres, 0-50 (default 10)
+      --scale N           Scale in percent, 10-200 (default 100)
+      --no-background     Leave out background colours and images
+      --media MEDIA       print (default: the page's print stylesheet) or screen
+      --single-page       One page as tall as the document, instead of sheets
+`,
+			run: cmdPDF,
+		},
+		{
 			name: "meta", synopsis: "meta <url> [flags]", kind: allAnalysisFlags,
 			summary: "Title, description, authors, dates, image and more, as JSON (1 credit)",
 			about: "Writes the page's metadata as indented JSON, with the same keys for every page:\n" +
@@ -94,6 +115,23 @@ func init() {
 			about:   "Writes the page's keywords, most relevant first, one per line. Costs 15 credits;\na cached result is free.",
 			flags:   "      --json              Write a JSON array instead\n",
 			run:     cmdKeywords,
+		},
+		{
+			name: "extract", synopsis: "extract <url> (--field NAME:TYPE ... | --fields FILE) [flags]", kind: allAnalysisFlags,
+			summary: "Data from the page in a schema you define, as JSON (24 credits)",
+			about: "Reads data off the page into the fields you name and writes it as indented JSON:\n" +
+				"exactly those keys, in that order, null where the page gives no value. A type is\n" +
+				"string, number, integer, boolean, date, datetime, url, email, object or array.\n" +
+				"Name flat fields with --field; for objects and arrays give --fields a JSON file\n" +
+				"holding the list of {\"name\", \"type\", \"description\", \"fields\", \"items\"}.\n" +
+				"Costs 24 credits; a cached result is free.",
+			flags: `      --field NAME:TYPE[:DESCRIPTION]
+                          One field; repeat for more. The description says what
+                          to take from the page
+      --fields FILE       A JSON file with the list of fields; - for stdin
+      --instructions TEXT Guidance for the extraction, in plain words
+`,
+			run: cmdExtract,
 		},
 		{
 			name: "console", synopsis: "console <url> [--fail-on-errors] [--json] [flags]", kind: allAnalysisFlags,
@@ -143,10 +181,14 @@ func init() {
 				"Operations fail independently: a failed one is reported on stderr and the exit\n" +
 				"code stays 0 while at least one succeeded. Each operation is billed as usual.",
 			flags: `      --ops LIST          Comma-separated: markdown, html, summarize, screenshot,
-                          meta, keywords, console, technologies, lighthouse
-                          (required)
+                          pdf, meta, keywords, extract, console, technologies,
+                          lighthouse (required)
       --device DEVICE     The lighthouse operation's device: mobile or desktop
       --include-audits    Add all 150+ audits to the lighthouse operation
+      --field NAME:TYPE[:DESCRIPTION]
+                          A field of the extract operation; repeat for more
+      --fields FILE       The extract operation's fields as a JSON file; - for stdin
+      --instructions TEXT Guidance for the extract operation
 `,
 			run: cmdScrape,
 		},
@@ -156,13 +198,14 @@ func init() {
 			about: "Fetches the result behind a token, free, for the 30 days it is kept. --op names\n" +
 				"the operation that made the token, so the result is written the way that\n" +
 				"command writes it; without --op, text is written as it is and JSON indented\n" +
-				"(a screenshot then stays Base64). When the analysis is still running, result\n" +
+				"(a screenshot or a PDF then stays Base64). When the analysis is still running, result\n" +
 				"exits 4; add --wait to wait for it instead.",
-			flags: `      --op OPERATION      markdown, html, summarize, screenshot, meta, keywords,
-                          console, technologies, lighthouse or scrape
+			flags: `      --op OPERATION      markdown, html, summarize, screenshot, pdf, meta,
+                          keywords, extract, console, technologies, lighthouse
+                          or scrape
       --wait              Wait until the analysis finishes (see --timeout)
       --interval D        How often to check while waiting (default 2s)
-  -o, --output FILE       With --op screenshot: where to write the image
+  -o, --output FILE       With --op screenshot or pdf: where to write the file
       --json              With --op keywords, console, technologies or lighthouse:
                           write JSON
 `,
@@ -380,6 +423,178 @@ func cmdScreenshot(e *env, args []string) int {
 	return exitOK
 }
 
+// pdfFlags are the flags of `urlpipe pdf`.
+type pdfFlags struct {
+	output       string
+	paper        string
+	landscape    bool
+	margin       int
+	scale        int
+	noBackground bool
+	media        string
+	singlePage   bool
+}
+
+func (p *pdfFlags) register(fs *flag.FlagSet) {
+	fs.StringVar(&p.output, "o", "", "")
+	fs.StringVar(&p.output, "output", "", "")
+	fs.StringVar(&p.paper, "paper", "", "")
+	fs.BoolVar(&p.landscape, "landscape", false, "")
+	fs.IntVar(&p.margin, "margin", 0, "")
+	fs.IntVar(&p.scale, "scale", 0, "")
+	fs.BoolVar(&p.noBackground, "no-background", false, "")
+	fs.StringVar(&p.media, "media", "", "")
+	fs.BoolVar(&p.singlePage, "single-page", false, "")
+}
+
+// options is pdf_options: only what was given is sent, and the API checks
+// the values.
+func (p *pdfFlags) options(set map[string]bool) map[string]any {
+	o := map[string]any{}
+	if p.paper != "" {
+		o["paper_size"] = strings.ToLower(p.paper)
+	}
+	if p.landscape {
+		o["landscape"] = true
+	}
+	if set["margin"] {
+		o["margin"] = p.margin
+	}
+	if set["scale"] {
+		o["scale"] = p.scale
+	}
+	if p.noBackground {
+		o["print_background"] = false
+	}
+	if p.media != "" {
+		o["media"] = strings.ToLower(p.media)
+	}
+	if p.singlePage {
+		o["single_page"] = true
+	}
+	if len(o) == 0 {
+		return nil
+	}
+	return o
+}
+
+func cmdPDF(e *env, args []string) int {
+	cmd := lookup("pdf")
+	p := &pdfFlags{}
+	var fs *flag.FlagSet
+	inv, code, ok := e.prepare(cmd, args, func(f *flag.FlagSet) { fs = f; p.register(f) })
+	if !ok {
+		return code
+	}
+	defer inv.cancel()
+	if inv.opts.Async && p.output != "" {
+		return e.usageError(cmd.name, "-o needs the PDF, and --async returns only a token; drop one of them")
+	}
+	res, err := inv.client.PDF(inv.ctx, inv.url, &urlpipe.PDFOptions{Options: inv.opts, PDF: p.options(setFlags(fs))})
+	if err != nil {
+		return inv.fail(err)
+	}
+	if !res.Completed() {
+		return inv.accepted(res.Token, res.Meta)
+	}
+	if code := savePDF(e, res.Data, p.output, hostFilename(inv.url)); code != exitOK {
+		return code
+	}
+	inv.verbose(res.Token, res.Meta)
+	return exitOK
+}
+
+// fieldsFlags are the flags that describe an extract schema.
+type fieldsFlags struct {
+	fields       fieldList
+	file         string
+	instructions string
+}
+
+// fieldList collects repeated --field NAME:TYPE[:DESCRIPTION] flags.
+type fieldList []urlpipe.Field
+
+func (l *fieldList) String() string { return "" }
+
+func (l *fieldList) Set(s string) error {
+	parts := strings.SplitN(s, ":", 3)
+	if len(parts) < 2 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
+		return fmt.Errorf("want NAME:TYPE or NAME:TYPE:DESCRIPTION, such as price:number")
+	}
+	f := urlpipe.Field{Name: strings.TrimSpace(parts[0]), Type: strings.ToLower(strings.TrimSpace(parts[1]))}
+	if len(parts) == 3 {
+		f.Description = strings.TrimSpace(parts[2])
+	}
+	*l = append(*l, f)
+	return nil
+}
+
+func (f *fieldsFlags) register(fs *flag.FlagSet) {
+	fs.Var(&f.fields, "field", "")
+	fs.StringVar(&f.file, "fields", "", "")
+	fs.StringVar(&f.instructions, "instructions", "", "")
+}
+
+// given reports whether any field was named.
+func (f *fieldsFlags) given() bool { return len(f.fields) > 0 || f.file != "" }
+
+// schema is the list of fields: the --fields file's, then each --field.
+func (f *fieldsFlags) schema(e *env) ([]urlpipe.Field, error) {
+	var fields []urlpipe.Field
+	if f.file != "" {
+		var (
+			raw []byte
+			err error
+		)
+		if f.file == "-" {
+			raw, err = io.ReadAll(e.stdin)
+		} else {
+			raw, err = os.ReadFile(f.file)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("reading --fields: %s", err)
+		}
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			return nil, fmt.Errorf("--fields wants a JSON list of fields, such as [{\"name\": \"price\", \"type\": \"number\"}]: %s", err)
+		}
+	}
+	return append(fields, f.fields...), nil
+}
+
+func cmdExtract(e *env, args []string) int {
+	var asJSON bool // accepted for symmetry: extract always writes JSON
+	cmd := lookup("extract")
+	f := &fieldsFlags{}
+	inv, code, ok := e.prepare(cmd, args, func(fs *flag.FlagSet) {
+		f.register(fs)
+		fs.BoolVar(&asJSON, "json", false, "")
+	})
+	if !ok {
+		return code
+	}
+	defer inv.cancel()
+	if !f.given() {
+		return e.usageError(cmd.name, "extract needs the fields to read, such as --field name:string --field price:number")
+	}
+	fields, err := f.schema(e)
+	if err != nil {
+		return e.usageError(cmd.name, "%s", err)
+	}
+	res, err := inv.client.Extract(inv.ctx, inv.url, fields, &urlpipe.ExtractOptions{Options: inv.opts, Instructions: f.instructions})
+	if err != nil {
+		return inv.fail(err)
+	}
+	if !res.Completed() {
+		return inv.accepted(res.Token, res.Meta)
+	}
+	if err := writeExtraction(e.stdout, res.Data); err != nil {
+		e.errorf("%s", err)
+		return exitAPIError
+	}
+	inv.verbose(res.Token, res.Meta)
+	return exitOK
+}
+
 func cmdMeta(e *env, args []string) int {
 	var asJSON bool // accepted for symmetry: meta always writes JSON
 	inv, code, ok := e.prepare(lookup("meta"), args, func(fs *flag.FlagSet) { fs.BoolVar(&asJSON, "json", false, "") })
@@ -560,7 +775,9 @@ func cmdScrape(e *env, args []string) int {
 		asJSON        bool // accepted for symmetry: scrape always writes JSON
 	)
 	cmd := lookup("scrape")
+	f := &fieldsFlags{}
 	inv, code, ok := e.prepare(cmd, args, func(fs *flag.FlagSet) {
+		f.register(fs)
 		fs.StringVar(&ops, "ops", "", "")
 		fs.StringVar(&device, "device", "", "")
 		fs.BoolVar(&includeAudits, "include-audits", false, "")
@@ -579,7 +796,13 @@ func cmdScrape(e *env, args []string) int {
 	if len(operations) == 0 {
 		return e.usageError(cmd.name, "scrape needs --ops, such as --ops markdown,meta")
 	}
-	res, err := inv.client.Scrape(inv.ctx, inv.url, operations, &urlpipe.ScrapeOptions{Options: inv.opts, Device: device, IncludeAudits: includeAudits})
+	fields, err := f.schema(e)
+	if err != nil {
+		return e.usageError(cmd.name, "%s", err)
+	}
+	res, err := inv.client.Scrape(inv.ctx, inv.url, operations, &urlpipe.ScrapeOptions{
+		Options: inv.opts, Device: device, IncludeAudits: includeAudits, Fields: fields, Instructions: f.instructions,
+	})
 	if err != nil {
 		return inv.fail(err)
 	}
@@ -615,8 +838,8 @@ func reportScrapeFailures(e *env, s *urlpipe.ScrapeResult, token string) {
 
 var resultOperations = []urlpipe.Operation{
 	urlpipe.OperationMarkdown, urlpipe.OperationHTML, urlpipe.OperationSummarize,
-	urlpipe.OperationScreenshot, urlpipe.OperationMeta, urlpipe.OperationKeywords,
-	urlpipe.OperationConsole, urlpipe.OperationTechnologies, urlpipe.OperationLighthouse, urlpipe.OperationScrape,
+	urlpipe.OperationScreenshot, urlpipe.OperationPDF, urlpipe.OperationMeta, urlpipe.OperationKeywords,
+	urlpipe.OperationExtract, urlpipe.OperationConsole, urlpipe.OperationTechnologies, urlpipe.OperationLighthouse, urlpipe.OperationScrape,
 }
 
 func cmdResult(e *env, args []string) int {
@@ -643,8 +866,8 @@ func cmdResult(e *env, args []string) int {
 	if op != "" && !knownOperation(operation) {
 		return e.usageError(cmd.name, "unknown --op %q; want one of %s", op, joinOperations(resultOperations))
 	}
-	if output != "" && operation != urlpipe.OperationScreenshot {
-		return e.usageError(cmd.name, "-o writes an image; use it with --op screenshot")
+	if output != "" && operation != urlpipe.OperationScreenshot && operation != urlpipe.OperationPDF {
+		return e.usageError(cmd.name, "-o writes an image or a PDF; use it with --op screenshot or --op pdf")
 	}
 	client, err := c.client()
 	if err != nil {
@@ -705,6 +928,10 @@ func writeResult(e *env, op urlpipe.Operation, res *urlpipe.Response[any], outpu
 		writeText(e.stdout, data)
 	case *urlpipe.Screenshot:
 		return saveScreenshot(e, data, output, res.Token)
+	case *urlpipe.PDF:
+		return savePDF(e, data, output, res.Token)
+	case *urlpipe.Extraction:
+		err = writeExtraction(e.stdout, data)
 	case *urlpipe.Metadata:
 		err = writeJSON(e.stdout, data)
 	case []string:

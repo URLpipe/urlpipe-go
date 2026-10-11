@@ -461,6 +461,78 @@ func TestScreenshotSave(t *testing.T) {
 	}
 }
 
+var pdfBytes = []byte("%PDF-1.4\n%%EOF")
+
+func TestPDFDecodesAndSendsItsOptions(t *testing.T) {
+	s, c := newStub(t, func(w http.ResponseWriter, r *http.Request) {
+		standardHeaders(w.Header())
+		w.Header().Set("X-Result-Url", "https://urlpipe.dev/r/abc.pdf")
+		_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString(pdfBytes) + "\n"))
+	})
+	r, err := c.PDF(ctx, "https://example.com", &PDFOptions{PDF: map[string]any{"paper_size": "letter", "landscape": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := s.last(t)
+	if req.Path != "/pdf" || !reflect.DeepEqual(req.Body["pdf_options"], map[string]any{"paper_size": "letter", "landscape": true}) {
+		t.Errorf("request = %s %v", req.Path, req.Body)
+	}
+	if !reflect.DeepEqual(r.Data.Data, pdfBytes) || r.Data.MIMEType != "application/pdf" {
+		t.Errorf("pdf = %q %s", r.Data.Data, r.Data.MIMEType)
+	}
+	if r.Data.ResultURL != "https://urlpipe.dev/r/abc.pdf" || r.Meta.ResultURL != "https://urlpipe.dev/r/abc.pdf" {
+		t.Errorf("result url = %q / %q", r.Data.ResultURL, r.Meta.ResultURL)
+	}
+
+	path := filepath.Join(t.TempDir(), "page.pdf")
+	if err := r.Data.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || !reflect.DeepEqual(got, pdfBytes) {
+		t.Errorf("saved %q, %v", got, err)
+	}
+}
+
+func TestExtractSendsTheFieldsAndKeepsTheirOrder(t *testing.T) {
+	s, c := newStub(t, jsonOK(`{"name":"Trail Shoe","price":89.5,"in_stock":true,"sizes":null}`))
+	fields := []Field{
+		{Name: "name", Type: "string", Description: "The product's name"},
+		{Name: "price", Type: "number"},
+		{Name: "in_stock", Type: "boolean"},
+		{Name: "sizes", Type: "array", Items: "string"},
+	}
+	r, err := c.Extract(ctx, "https://example.com", fields, &ExtractOptions{Instructions: "Prices in euros."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := s.last(t)
+	want := []any{
+		map[string]any{"name": "name", "type": "string", "description": "The product's name"},
+		map[string]any{"name": "price", "type": "number"},
+		map[string]any{"name": "in_stock", "type": "boolean"},
+		map[string]any{"name": "sizes", "type": "array", "items": "string"},
+	}
+	if req.Path != "/extract" || !reflect.DeepEqual(req.Body["fields"], want) || req.Body["instructions"] != "Prices in euros." {
+		t.Errorf("request = %s %v", req.Path, req.Body)
+	}
+	x := r.Data
+	if !reflect.DeepEqual(x.Keys, []string{"name", "price", "in_stock", "sizes"}) {
+		t.Errorf("keys = %v", x.Keys)
+	}
+	if x.Values["price"] != 89.5 || x.Values["sizes"] != nil {
+		t.Errorf("values = %v", x.Values)
+	}
+	var product struct {
+		Name    string   `json:"name"`
+		Price   float64  `json:"price"`
+		InStock bool     `json:"in_stock"`
+		Sizes   []string `json:"sizes"`
+	}
+	if err := x.Decode(&product); err != nil || product.Name != "Trail Shoe" || product.Price != 89.5 || !product.InStock {
+		t.Errorf("decoded = %+v %v", product, err)
+	}
+}
+
 func TestAsyncReturnsTheAcceptedToken(t *testing.T) {
 	s, c := newStub(t, jsonReply(200, `{"token":"tok_async","status":"accepted","labels":{"client":"acme"}}`,
 		"X-Result-Token", "tok_async", "X-Cache", "miss", "X-Quota-Cost", "17"))
@@ -643,6 +715,8 @@ func TestScrapeAccessors(t *testing.T) {
 		"console":{"success":true,"result":[],"cached":false},
 		"technologies":{"success":true,"result":{"final_url":"https://example.com/","technologies":[{"name":"Nginx","version":"1.25.3"}]},"cached":false},
 		"screenshot":{"success":true,"result":"`+b64+`","cached":false},
+		"pdf":{"success":true,"result":"`+base64.StdEncoding.EncodeToString(pdfBytes)+`","cached":false},
+		"extract":{"success":true,"result":{"price":89.5,"name":null},"cached":false},
 		"lighthouse":{"success":false,"error":"processing_timeout","cached":false}}}`))
 	r, err := c.Scrape(ctx, "https://example.com", []Operation{OperationMarkdown}, nil)
 	if err != nil {
@@ -676,6 +750,12 @@ func TestScrapeAccessors(t *testing.T) {
 	}
 	if shot, err := s.Screenshot(); err != nil || !reflect.DeepEqual(shot.Data, pngBytes) || shot.MIMEType != "image/png" {
 		t.Errorf("screenshot = %+v %v", shot, err)
+	}
+	if pdf, err := s.PDF(); err != nil || !reflect.DeepEqual(pdf.Data, pdfBytes) || pdf.MIMEType != "application/pdf" {
+		t.Errorf("pdf = %+v %v", pdf, err)
+	}
+	if x, err := s.Extract(); err != nil || !reflect.DeepEqual(x.Keys, []string{"price", "name"}) || x.Values["price"] != 89.5 {
+		t.Errorf("extract = %+v %v", x, err)
 	}
 	if _, err := s.Lighthouse(); !errors.As(err, &opErr) || !opErr.Pending() {
 		t.Errorf("lighthouse err = %v", err)

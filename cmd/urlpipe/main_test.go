@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -75,6 +76,13 @@ func api(w http.ResponseWriter, r *http.Request, body map[string]any) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Result-Url", "https://urlpipe.dev/r/tok_123.png")
 		io.WriteString(w, base64.StdEncoding.EncodeToString(pngBytes))
+	case "/pdf":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Result-Url", "https://urlpipe.dev/r/tok_123.pdf")
+		io.WriteString(w, base64.StdEncoding.EncodeToString(pdfBytes))
+	case "/extract":
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"price":89.5,"name":"Trail Shoe"}`)
 	case "/console":
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `[{"type":"warning","text":"old API"},{"type":"error","text":"boom\nat line 2"}]`)
@@ -206,6 +214,74 @@ func TestScreenshotToStdout(t *testing.T) {
 	code, out, _ := cli(t, "", "screenshot", "example.com", "-o", "-", "--api-key", "k", "--base-url", s.URL)
 	if code != exitOK || out != string(pngBytes) {
 		t.Fatalf("exit %d, %d bytes", code, len(out))
+	}
+}
+
+var pdfBytes = []byte("%PDF-1.4\n%%EOF")
+
+func TestPDFSavesToAFileNamedAfterTheHost(t *testing.T) {
+	isolate(t)
+	s := newStub(t, api)
+	chdir(t, t.TempDir())
+	code, out, errOut := cli(t, "", "pdf", "https://example.com/page", "--paper", "Letter", "--landscape", "--no-background", "--margin", "0", "--block-popups", "--api-key", "k", "--base-url", s.URL)
+
+	if code != exitOK || out != "" {
+		t.Fatalf("exit %d, stdout %q, %s", code, out, errOut)
+	}
+	b, err := os.ReadFile("example.com.pdf")
+	if err != nil || !bytes.Equal(b, pdfBytes) {
+		t.Fatalf("file: %v", err)
+	}
+	if !strings.Contains(errOut, "example.com.pdf") || !strings.Contains(errOut, "https://urlpipe.dev/r/tok_123.pdf") {
+		t.Fatalf("stderr %q", errOut)
+	}
+	opts, _ := s.last().body["pdf_options"].(map[string]any)
+	if opts["paper_size"] != "letter" || opts["landscape"] != true || opts["print_background"] != false || opts["margin"] != float64(0) || len(opts) != 4 {
+		t.Fatalf("pdf_options %v", opts)
+	}
+	page, _ := s.last().body["page_options"].(map[string]any)
+	if page["block_popups"] != true {
+		t.Fatalf("page_options %v", page)
+	}
+}
+
+func TestExtractSendsTheFieldsAndWritesTheObjectInOrder(t *testing.T) {
+	isolate(t)
+	s := newStub(t, api)
+	schema := filepath.Join(t.TempDir(), "fields.json")
+	if err := os.WriteFile(schema, []byte(`[{"name":"sizes","type":"array","items":"string"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := cli(t, "", "extract", "example.com", "--fields", schema, "--field", "price:number:The current price: no currency", "--field", "name:String",
+		"--instructions", "Prices in euros.", "--api-key", "k", "--base-url", s.URL)
+	if code != exitOK {
+		t.Fatalf("exit %d, %s", code, errOut)
+	}
+	if out != "{\n  \"price\": 89.5,\n  \"name\": \"Trail Shoe\"\n}\n" {
+		t.Fatalf("stdout %q", out)
+	}
+	body := s.last().body
+	want := []any{
+		map[string]any{"name": "sizes", "type": "array", "items": "string"},
+		map[string]any{"name": "price", "type": "number", "description": "The current price: no currency"},
+		map[string]any{"name": "name", "type": "string"},
+	}
+	if !reflect.DeepEqual(body["fields"], want) || body["instructions"] != "Prices in euros." {
+		t.Fatalf("body %v", body)
+	}
+}
+
+func TestExtractWithoutFieldsIsAUsageError(t *testing.T) {
+	isolate(t)
+	s := newStub(t, api)
+	for _, args := range [][]string{
+		{"extract", "example.com"},
+		{"extract", "example.com", "--field", "price"},
+	} {
+		code, _, errOut := cli(t, "", append(args, "--api-key", "k", "--base-url", s.URL)...)
+		if code != exitUsage {
+			t.Fatalf("%v: exit %d, %s", args, code, errOut)
+		}
 	}
 }
 

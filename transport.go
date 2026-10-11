@@ -233,8 +233,8 @@ func pending(status Status, res *rawResponse) (*Response[any], error) {
 // GET /result does not say which operation produced a token, so op types
 // Data the way that operation's method would (a screenshot is decoded into
 // a *Screenshot, meta into a *Metadata, ...). With op "", a JSON result is
-// decoded into any and a text result stays a string, so a screenshot stays
-// Base64.
+// decoded into any and a text result stays a string, so a screenshot or a
+// PDF stays Base64.
 func (c *Client) Result(ctx context.Context, token string, op Operation) (*Response[any], error) {
 	res, err := c.send(ctx, http.MethodGet, "/result/"+url.PathEscape(token), nil, "")
 	if err != nil {

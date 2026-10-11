@@ -92,6 +92,15 @@ func writeTechnologies(w io.Writer, result *urlpipe.Technologies, asJSON bool) e
 	return nil
 }
 
+// writeExtraction writes the extracted object as indented JSON, its keys in
+// the order they were asked for (a Go map would sort them).
+func writeExtraction(w io.Writer, x *urlpipe.Extraction) error {
+	if x == nil || len(x.Raw) == 0 {
+		return fmt.Errorf("the response carried no result")
+	}
+	return writeRawJSON(w, x.Raw)
+}
+
 // countErrors counts the entries --fail-on-errors fails on: errors and
 // exceptions, not warnings.
 func countErrors(entries []urlpipe.ConsoleEntry) int {
@@ -104,19 +113,21 @@ func countErrors(entries []urlpipe.ConsoleEntry) int {
 	return n
 }
 
-// extension is the file extension for an image's MIME type.
+// extension is the file extension for a result file's MIME type.
 func extension(mime string) string {
 	switch mime {
 	case "image/jpeg":
 		return ".jpg"
 	case "image/webp":
 		return ".webp"
+	case "application/pdf":
+		return ".pdf"
 	}
 	return ".png"
 }
 
-// hostFilename is the default screenshot name: the page's host, such as
-// example.com, which saveScreenshot gives its extension.
+// hostFilename is the default name of a saved result: the page's host, such
+// as example.com, which saveFile gives its extension.
 func hostFilename(pageURL string) string {
 	u, err := url.Parse(pageURL)
 	if err != nil || u.Hostname() == "" {
@@ -125,31 +136,47 @@ func hostFilename(pageURL string) string {
 	return u.Hostname()
 }
 
-// saveScreenshot writes the image to output: "-" is stdout, "" is base plus
-// the image's extension. The path, then the image's key-free link, go to
-// stderr.
+// saveScreenshot writes the image as saveFile does.
 func saveScreenshot(e *env, shot *urlpipe.Screenshot, output, base string) int {
-	if shot == nil || len(shot.Data) == 0 {
-		e.errorf("the response carried no image")
+	if shot == nil {
+		shot = &urlpipe.Screenshot{}
+	}
+	return saveFile(e, "image", shot.Data, shot.MIMEType, shot.ResultURL, output, base)
+}
+
+// savePDF writes the PDF as saveFile does.
+func savePDF(e *env, pdf *urlpipe.PDF, output, base string) int {
+	if pdf == nil {
+		pdf = &urlpipe.PDF{}
+	}
+	return saveFile(e, "PDF", pdf.Data, pdf.MIMEType, pdf.ResultURL, output, base)
+}
+
+// saveFile writes a result file to output: "-" is stdout, "" is base plus
+// the file's extension. The path, then the file's key-free link, go to
+// stderr.
+func saveFile(e *env, what string, data []byte, mime, resultURL, output, base string) int {
+	if len(data) == 0 {
+		e.errorf("the response carried no %s", what)
 		return exitAPIError
 	}
 	if output == "-" {
-		if _, err := e.stdout.Write(shot.Data); err != nil {
-			e.errorf("writing the image: %s", err)
+		if _, err := e.stdout.Write(data); err != nil {
+			e.errorf("writing the %s: %s", what, err)
 			return exitAPIError
 		}
 		return exitOK
 	}
 	if output == "" {
-		output = base + extension(shot.MIMEType)
+		output = base + extension(mime)
 	}
-	if err := os.WriteFile(output, shot.Data, 0o644); err != nil {
+	if err := os.WriteFile(output, data, 0o644); err != nil {
 		e.errorf("writing %s: %s", output, err)
 		return exitAPIError
 	}
 	fmt.Fprintln(e.stderr, output)
-	if shot.ResultURL != "" {
-		fmt.Fprintln(e.stderr, shot.ResultURL)
+	if resultURL != "" {
+		fmt.Fprintln(e.stderr, resultURL)
 	}
 	return exitOK
 }

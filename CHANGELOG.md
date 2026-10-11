@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Client.PDF` returns the whole rendered page as a PDF (`POST /pdf`): a `*PDF` with the decoded `Data`, `MIMEType`, `ResultURL` and `Save`. `PDFOptions.PDF` chooses the paper, orientation, margins, scale, backgrounds, the print or screen stylesheet and `single_page`.
+- `Client.Extract` returns data from a page in a schema you define (`POST /extract`): pass `[]Field` and get an `*Extraction` with exactly those keys, in order — `Values`, `Keys`, `Raw`, and `Decode` to read it into a struct. `ExtractOptions.Instructions` adds guidance in plain words.
+- `OperationPDF` and `OperationExtract` are operations of a scrape: `ScrapeOptions` takes `PDF`, `Fields` and `Instructions`, and `ScrapeResult.PDF` and `ScrapeResult.Extract` read the results.
+- `urlpipe pdf <url>` saves the PDF, with `--paper`, `--landscape`, `--margin`, `--scale`, `--no-background`, `--media` and `--single-page`.
+- `urlpipe extract <url>` writes the data as JSON, its fields named with `--field NAME:TYPE[:DESCRIPTION]` or a JSON file given to `--fields`; `urlpipe scrape` takes the same flags for its extract operation.
+- `--block-popups` on every analysis command removes newsletter, app-install and promotional popups before the page is read.
 - `Client.Technologies` detects what a page is built with (`POST /technologies`): its CMS, frameworks, analytics, CDN and web server, each with its version, a confidence and the signals it was detected by. `Technologies`, `Technology` and `TechnologyCategory` describe the result, `OperationTechnologies` is an operation of a scrape, and `ScrapeResult.Technologies` reads it there.
 - `urlpipe technologies <url>` writes them one per line, or the whole result with `--json`.
 - `Meta.FinalURL` is the address the page ended on, after its redirects (the `X-Final-Url` header). `Metadata`, `ScrapeResult` and `WebhookEvent` carry it as `FinalURL` too.

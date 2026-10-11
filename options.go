@@ -15,8 +15,10 @@ const (
 	OperationHTML         Operation = "html"
 	OperationSummarize    Operation = "summarize"
 	OperationScreenshot   Operation = "screenshot"
+	OperationPDF          Operation = "pdf"
 	OperationMeta         Operation = "meta"
 	OperationKeywords     Operation = "keywords"
+	OperationExtract      Operation = "extract"
 	OperationConsole      Operation = "console"
 	OperationTechnologies Operation = "technologies"
 	OperationLighthouse   Operation = "lighthouse"
@@ -66,7 +68,7 @@ type Options struct {
 	ReportTo string
 
 	// PageOptions is sent as page_options unchanged: wait_for_selector,
-	// delay, block_ads, block_cookie_banners, remove_selectors.
+	// delay, block_ads, block_cookie_banners, block_popups, remove_selectors.
 	PageOptions map[string]any
 
 	// IdempotencyKey is sent as the Idempotency-Key header. Leave it empty
@@ -88,6 +90,42 @@ type ScreenshotOptions struct {
 	Screenshot map[string]any
 }
 
+// PDFOptions are the settings of [Client.PDF].
+type PDFOptions struct {
+	Options
+
+	// PDF is sent as pdf_options unchanged: paper_size, landscape,
+	// print_background, scale, margin, media and single_page.
+	PDF map[string]any
+}
+
+// Field is one field of the schema [Client.Extract] fills: the key the
+// result carries it under, its type, and optionally what to take from the
+// page.
+type Field struct {
+	// Name is the key in the result. Leave it empty in a Field used as
+	// another's Items.
+	Name string `json:"name,omitempty"`
+	// Type is string, number, integer, boolean, date, datetime, url, email,
+	// object or array.
+	Type string `json:"type"`
+	// Description says what to take from the page.
+	Description string `json:"description,omitempty"`
+	// Fields are an object's fields.
+	Fields []Field `json:"fields,omitempty"`
+	// Items is what an array holds: a type name such as "string", or a
+	// Field without a Name.
+	Items any `json:"items,omitempty"`
+}
+
+// ExtractOptions are the settings of [Client.Extract].
+type ExtractOptions struct {
+	Options
+
+	// Instructions is guidance for the extraction, in plain words.
+	Instructions string
+}
+
 // LighthouseOptions are the settings of [Client.Lighthouse].
 type LighthouseOptions struct {
 	Options
@@ -101,13 +139,17 @@ type LighthouseOptions struct {
 
 // ScrapeOptions are the settings of [Client.Scrape]. Device and
 // IncludeAudits apply to a lighthouse operation, Screenshot to a screenshot
-// operation.
+// operation, PDF to a pdf operation, and Fields and Instructions to an
+// extract operation.
 type ScrapeOptions struct {
 	Options
 
 	Device        string
 	IncludeAudits bool
 	Screenshot    map[string]any
+	PDF           map[string]any
+	Fields        []Field
+	Instructions  string
 }
 
 // WaitOptions tune [Client.Wait].
