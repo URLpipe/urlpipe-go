@@ -68,7 +68,8 @@ type Options struct {
 	ReportTo string
 
 	// PageOptions is sent as page_options unchanged: wait_for_selector,
-	// delay, block_ads, block_cookie_banners, block_popups, remove_selectors.
+	// scroll_to_bottom, delay, block_ads, block_cookie_banners, block_popups,
+	// remove_selectors.
 	PageOptions map[string]any
 
 	// IdempotencyKey is sent as the Idempotency-Key header. Leave it empty

@@ -342,7 +342,7 @@ urlpipe markdown example.com --async                          # prints a token
 urlpipe result TOKEN --op markdown --wait
 ```
 
-Every analysis command takes `--max-age`, `--label key=value`, `--residential`, `--async`, `--block-ads`, `--block-cookie-banners`, `--block-popups`, `--wait-for CSS`, `--timeout` and `-v` (print the cache status, cost and credits left). `urlpipe help <command>` lists a command's own flags.
+Every analysis command takes `--max-age`, `--label key=value`, `--residential`, `--async`, `--block-ads`, `--block-cookie-banners`, `--block-popups`, `--scroll-to-bottom`, `--wait-for CSS`, `--timeout` and `-v` (print the cache status, cost and credits left). `urlpipe help <command>` lists a command's own flags.
 
 ### In CI
 

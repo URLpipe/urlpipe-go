@@ -129,6 +129,7 @@ type analysisFlags struct {
 	blockAds           bool
 	blockCookieBanners bool
 	blockPopups        bool
+	scrollToBottom     bool
 	waitFor            string
 }
 
@@ -142,12 +143,13 @@ func (a *analysisFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&a.blockAds, "block-ads", false, "")
 	fs.BoolVar(&a.blockCookieBanners, "block-cookie-banners", false, "")
 	fs.BoolVar(&a.blockPopups, "block-popups", false, "")
+	fs.BoolVar(&a.scrollToBottom, "scroll-to-bottom", false, "")
 	fs.StringVar(&a.waitFor, "wait-for", "", "")
 }
 
 // usesPageOptions reports whether any flag that shapes the page was given.
 func (a *analysisFlags) usesPageOptions() bool {
-	return a.blockAds || a.blockCookieBanners || a.blockPopups || a.waitFor != ""
+	return a.blockAds || a.blockCookieBanners || a.blockPopups || a.scrollToBottom || a.waitFor != ""
 }
 
 // options turns the flags into the client's Options.
@@ -172,6 +174,9 @@ func (a *analysisFlags) options() (urlpipe.Options, error) {
 	}
 	if a.blockPopups {
 		page["block_popups"] = true
+	}
+	if a.scrollToBottom {
+		page["scroll_to_bottom"] = true
 	}
 	if a.waitFor != "" {
 		page["wait_for_selector"] = a.waitFor

@@ -163,7 +163,7 @@ func init() {
 				"  performance               95\n" +
 				"  largest-contentful-paint  2.5 s\n\n" +
 				"A value Lighthouse could not compute is \"-\". An audit audits the page exactly as\n" +
-				"it loads, so --block-ads, --block-cookie-banners and --wait-for do not apply.\n" +
+				"it loads, so --block-ads, --block-cookie-banners, --scroll-to-bottom and --wait-for do not apply.\n" +
 				"Costs 2 credits; a cached result is free.",
 			flags: `      --device DEVICE     mobile (default) or desktop
       --min-score N       Exit 3 when the performance score is below N (0-100)
@@ -716,7 +716,7 @@ func cmdLighthouse(e *env, args []string) int {
 	}
 	defer inv.cancel()
 	if inv.flags.usesPageOptions() {
-		return e.usageError(cmd.name, "lighthouse audits the page exactly as it loads, so --block-ads, --block-cookie-banners and --wait-for do not apply")
+		return e.usageError(cmd.name, "lighthouse audits the page exactly as it loads, so --block-ads, --block-cookie-banners, --scroll-to-bottom and --wait-for do not apply")
 	}
 	checkScore := setFlags(fs)["min-score"]
 	if checkScore && (minScore < 0 || minScore > 100) {

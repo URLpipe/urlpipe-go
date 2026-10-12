@@ -223,7 +223,7 @@ func TestPDFSavesToAFileNamedAfterTheHost(t *testing.T) {
 	isolate(t)
 	s := newStub(t, api)
 	chdir(t, t.TempDir())
-	code, out, errOut := cli(t, "", "pdf", "https://example.com/page", "--paper", "Letter", "--landscape", "--no-background", "--margin", "0", "--block-popups", "--api-key", "k", "--base-url", s.URL)
+	code, out, errOut := cli(t, "", "pdf", "https://example.com/page", "--paper", "Letter", "--landscape", "--no-background", "--margin", "0", "--block-popups", "--scroll-to-bottom", "--api-key", "k", "--base-url", s.URL)
 
 	if code != exitOK || out != "" {
 		t.Fatalf("exit %d, stdout %q, %s", code, out, errOut)
@@ -240,7 +240,7 @@ func TestPDFSavesToAFileNamedAfterTheHost(t *testing.T) {
 		t.Fatalf("pdf_options %v", opts)
 	}
 	page, _ := s.last().body["page_options"].(map[string]any)
-	if page["block_popups"] != true {
+	if page["block_popups"] != true || page["scroll_to_bottom"] != true {
 		t.Fatalf("page_options %v", page)
 	}
 }

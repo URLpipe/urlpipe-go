@@ -19,6 +19,8 @@ const sharedFlagsHelp = `Shared flags:
                           Remove cookie banners before reading the page
       --block-popups      Remove newsletter, app-install and promotional popups
                           before reading the page
+      --scroll-to-bottom  Scroll down the page before reading it, for as long as
+                          scrolling loads more
       --wait-for CSS      Wait up to 10 s for this element before reading the page
       --timeout D         Give up after this long, such as 90s or 5m
   -v, --verbose           Print the token, cache status, cost, credits left and

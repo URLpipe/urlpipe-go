@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 - 2026-10-12
+
+- `--scroll-to-bottom` on every analysis command scrolls the page before it is read, for as long as scrolling loads more: the whole of a listing or a feed that loads as a visitor scrolls. In the library it is `PageOptions: map[string]any{"scroll_to_bottom": true}`.
+
 ## 0.3.0 - 2026-10-12
 
 - `Client.PDF` returns the whole rendered page as a PDF (`POST /pdf`): a `*PDF` with the decoded `Data`, `MIMEType`, `ResultURL` and `Save`. `PDFOptions.PDF` chooses the paper, orientation, margins, scale, backgrounds, the print or screen stylesheet and `single_page`.
