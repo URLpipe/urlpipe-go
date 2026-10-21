@@ -98,7 +98,7 @@ func TestErrorBodyIsKept(t *testing.T) {
 }
 
 func TestQuotaExceeded(t *testing.T) {
-	s, c := newStub(t, jsonReply(429, `{"error":"quota_exceeded","message":"Your Free plan includes 1000 credits per month.","limit":1000,"used":990,"needed":17,"resets_at":"2026-10-01T00:00:00Z"}`,
+	s, c := newStub(t, jsonReply(429, `{"error":"quota_exceeded","message":"Your Free plan includes 1000 credits per month.","limit":1000,"used":990,"needed":17,"resets_at":"2026-10-01T00:00:00Z","next_plan":{"name":"Starter","monthly_price_cents":1900,"monthly_credits":20000,"max_concurrent_requests":3},"upgrade_url":"https://urlpipe.dev/app/billing/plans"}`,
 		"X-Quota-Cost", "17"))
 	_, err := c.Summarize(ctx, "https://example.com", nil)
 	var q *QuotaExceededError
@@ -107,6 +107,10 @@ func TestQuotaExceeded(t *testing.T) {
 	}
 	if q.Limit != 1000 || q.Used != 990 || q.Needed != 17 || !q.ResetsAt.Equal(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("quota error = %+v", q)
+	}
+	want := NextPlan{Name: "Starter", MonthlyPriceCents: 1900, MonthlyCredits: 20000, MaxConcurrentRequests: 3}
+	if q.NextPlan == nil || *q.NextPlan != want || q.UpgradeURL != "https://urlpipe.dev/app/billing/plans" {
+		t.Errorf("next plan = %+v, upgrade URL = %q", q.NextPlan, q.UpgradeURL)
 	}
 	if q.Status != 429 || q.Code != "quota_exceeded" || q.Message != "Your Free plan includes 1000 credits per month." {
 		t.Errorf("base = %+v", q.base)
@@ -119,12 +123,42 @@ func TestQuotaExceeded(t *testing.T) {
 	}
 }
 
+func TestQuotaExceededWithoutHigherPlan(t *testing.T) {
+	_, c := newStub(t, jsonReply(429, `{"error":"quota_exceeded","message":"Your plan's credits are spent.","limit":1000,"used":1000,"needed":1,"next_plan":null,"upgrade_url":null}`))
+	_, err := c.Markdown(ctx, "https://example.com", nil)
+	var q *QuotaExceededError
+	if !errors.As(err, &q) {
+		t.Fatalf("err = %T %v", err, err)
+	}
+	if q.NextPlan != nil || q.UpgradeURL != "" {
+		t.Errorf("next plan = %+v, upgrade URL = %q", q.NextPlan, q.UpgradeURL)
+	}
+}
+
 func TestConcurrencyLimit(t *testing.T) {
-	_, c := newStub(t, jsonReply(429, `{"error":"concurrency_limit","message":"3 are already running.","limit":3,"running":3}`))
+	_, c := newStub(t, jsonReply(429, `{"error":"concurrency_limit","message":"3 are already running.","limit":3,"running":3,"next_plan":{"name":"Pro","monthly_price_cents":4900,"monthly_credits":100000,"max_concurrent_requests":10},"upgrade_url":"https://urlpipe.dev/app/billing/plans"}`))
+	c.maxRetries = 0
 	_, err := c.Markdown(ctx, "https://example.com", nil)
 	var cl *ConcurrencyLimitError
 	if !errors.As(err, &cl) || cl.Limit != 3 || cl.Running != 3 || !errors.Is(err, ErrConcurrencyLimit) {
 		t.Fatalf("err = %T %+v", err, err)
+	}
+	want := NextPlan{Name: "Pro", MonthlyPriceCents: 4900, MonthlyCredits: 100000, MaxConcurrentRequests: 10}
+	if cl.NextPlan == nil || *cl.NextPlan != want || cl.UpgradeURL != "https://urlpipe.dev/app/billing/plans" {
+		t.Errorf("next plan = %+v, upgrade URL = %q", cl.NextPlan, cl.UpgradeURL)
+	}
+}
+
+func TestConcurrencyLimitWithoutHigherPlan(t *testing.T) {
+	_, c := newStub(t, jsonReply(429, `{"error":"concurrency_limit","message":"10 are already running.","limit":10,"running":10}`))
+	c.maxRetries = 0
+	_, err := c.Markdown(ctx, "https://example.com", nil)
+	var cl *ConcurrencyLimitError
+	if !errors.As(err, &cl) {
+		t.Fatalf("err = %T %v", err, err)
+	}
+	if cl.NextPlan != nil || cl.UpgradeURL != "" {
+		t.Errorf("next plan = %+v, upgrade URL = %q", cl.NextPlan, cl.UpgradeURL)
 	}
 }
 

@@ -288,8 +288,8 @@ case errors.As(err, &apiErr):
 | `ErrEmailUnverified` | 403: confirm the email on the account | |
 | `ErrInvalidRequest` | 422 with a code: `invalid_url`, `invalid_options`, ... | |
 | `ErrAnalysisFailed` | 422: the page could not be analysed; the message says why | `*AnalysisFailedError` (`Scrape`) |
-| `ErrQuotaExceeded` | 429: the Free plan's credits are spent | `*QuotaExceededError` (`Limit`, `Used`, `Needed`, `ResetsAt`) |
-| `ErrConcurrencyLimit` | 429: every parallel request is running | `*ConcurrencyLimitError` (`Limit`, `Running`) |
+| `ErrQuotaExceeded` | 429: the Free plan's credits are spent | `*QuotaExceededError` (`Limit`, `Used`, `Needed`, `ResetsAt`, `NextPlan`, `UpgradeURL`) |
+| `ErrConcurrencyLimit` | 429: every parallel request is running | `*ConcurrencyLimitError` (`Limit`, `Running`, `NextPlan`, `UpgradeURL`) |
 | `ErrRateLimited` | 429: sending too fast | `*RateLimitedError` (`RetryAfter`) |
 | `ErrNotFound` | 404: no result for this token | |
 | `ErrStaleResult` | 410: the result is past its 30 days | |
@@ -298,6 +298,8 @@ case errors.As(err, &apiErr):
 | `ErrWaitTimeout` | the analysis was still running when the wait ended (`Token`) | |
 
 Any other answer, such as a 403 other than `email_unverified` or a 429 with an unknown code, is a plain `*urlpipe.Error` with `Kind` `urlpipe.KindUnexpected`. `Code` is set only when the body's `error` is a code like `invalid_url`; when it is a sentence, the sentence is in `Message`. When every operation of a scrape fails, `Message` reads `Every operation failed: <op>: <error>; ...`.
+
+`NextPlan` is the plan above the account's current one (`Name`, `MonthlyPriceCents`, `MonthlyCredits`, `MaxConcurrentRequests`) and `UpgradeURL` the page to move to it; on the highest plan `NextPlan` is nil and `UpgradeURL` empty.
 
 `errors.As(err, &apiErr)` also works on the detailed types. A cancelled context comes back as the context's own error.
 

@@ -149,6 +149,10 @@ type QuotaExceededError struct {
 	Needed int
 	// ResetsAt is when the allowance rolls over; zero if the API sent none.
 	ResetsAt time.Time
+	// NextPlan is the plan above the current one; nil when there is none.
+	NextPlan *NextPlan
+	// UpgradeURL is where to move to a higher plan; empty when there is none.
+	UpgradeURL string
 }
 
 // Unwrap returns the underlying [*Error].
@@ -160,10 +164,23 @@ type ConcurrencyLimitError struct {
 	*base
 	Limit   int
 	Running int
+	// NextPlan is the plan above the current one; nil when there is none.
+	NextPlan *NextPlan
+	// UpgradeURL is where to move to a higher plan; empty when there is none.
+	UpgradeURL string
 }
 
 // Unwrap returns the underlying [*Error].
 func (e *ConcurrencyLimitError) Unwrap() error { return e.base }
+
+// NextPlan is the plan above the account's current one, as a 429
+// quota_exceeded or concurrency_limit names it.
+type NextPlan struct {
+	Name                  string `json:"name"`
+	MonthlyPriceCents     int    `json:"monthly_price_cents"`
+	MonthlyCredits        int    `json:"monthly_credits"`
+	MaxConcurrentRequests int    `json:"max_concurrent_requests"`
+}
 
 // RateLimitedError is a 429 rate_limited: requests are arriving too fast.
 type RateLimitedError struct {
@@ -261,7 +278,8 @@ func apiError(status int, header http.Header, raw []byte) error {
 		case "quota_exceeded":
 			e.Kind = KindQuotaExceeded
 			e.orMessage("the monthly credit allowance is spent")
-			q := &QuotaExceededError{base: e, Limit: intField(obj, "limit"), Used: intField(obj, "used"), Needed: intField(obj, "needed")}
+			q := &QuotaExceededError{base: e, Limit: intField(obj, "limit"), Used: intField(obj, "used"), Needed: intField(obj, "needed"),
+				NextPlan: nextPlanField(obj), UpgradeURL: stringField(obj, "upgrade_url")}
 			if t := parseTime(stringField(obj, "resets_at")); t != nil {
 				q.ResetsAt = *t
 			}
@@ -269,7 +287,8 @@ func apiError(status int, header http.Header, raw []byte) error {
 		case "concurrency_limit":
 			e.Kind = KindConcurrencyLimit
 			e.orMessage("every parallel request the plan allows is running")
-			return &ConcurrencyLimitError{base: e, Limit: intField(obj, "limit"), Running: intField(obj, "running")}
+			return &ConcurrencyLimitError{base: e, Limit: intField(obj, "limit"), Running: intField(obj, "running"),
+				NextPlan: nextPlanField(obj), UpgradeURL: stringField(obj, "upgrade_url")}
 		case "rate_limited":
 			e.Kind = KindRateLimited
 			e.orMessage("too many requests; slow down")
@@ -323,6 +342,20 @@ func intField(obj map[string]any, key string) int {
 		return n
 	}
 	return 0
+}
+
+// nextPlanField reads the body's next_plan object; nil when it is null or absent.
+func nextPlanField(obj map[string]any) *NextPlan {
+	p, ok := obj["next_plan"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &NextPlan{
+		Name:                  stringField(p, "name"),
+		MonthlyPriceCents:     intField(p, "monthly_price_cents"),
+		MonthlyCredits:        intField(p, "monthly_credits"),
+		MaxConcurrentRequests: intField(p, "max_concurrent_requests"),
+	}
 }
 
 // retryAfterGiven reads Retry-After (seconds or an HTTP date), falling back

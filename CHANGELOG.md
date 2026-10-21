@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 - 2026-10-21
+
+- `QuotaExceededError` and `ConcurrencyLimitError` carry `NextPlan`, the plan above the account's current one (`Name`, `MonthlyPriceCents`, `MonthlyCredits`, `MaxConcurrentRequests`), and `UpgradeURL`, the page to move to it. On the highest plan `NextPlan` is nil and `UpgradeURL` empty.
+
 ## 0.3.1 - 2026-10-12
 
 - `--scroll-to-bottom` on every analysis command scrolls the page before it is read, for as long as scrolling loads more: the whole of a listing or a feed that loads as a visitor scrolls. In the library it is `PageOptions: map[string]any{"scroll_to_bottom": true}`.
