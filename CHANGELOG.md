@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 - 2027-01-01
+
+- The Homebrew cask clears the macOS quarantine flag through Homebrew's install steps, so `brew` prints no deprecation warning about it. The library and the CLI are the same as in 0.3.2.
+
 ## 0.3.2 - 2026-10-21
 
 - `QuotaExceededError` and `ConcurrencyLimitError` carry `NextPlan`, the plan above the account's current one (`Name`, `MonthlyPriceCents`, `MonthlyCredits`, `MaxConcurrentRequests`), and `UpgradeURL`, the page to move to it. On the highest plan `NextPlan` is nil and `UpgradeURL` empty.
